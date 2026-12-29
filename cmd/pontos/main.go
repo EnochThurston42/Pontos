@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/EnochThurston42/Pontos/internal/agent"
 	"github.com/EnochThurston42/Pontos/internal/builtin"
@@ -104,7 +105,7 @@ func askCommand(ctx context.Context, args []string) {
 	if task == "" { fatal("ask requires a question") }
 	if strings.TrimSpace(*modelID) == "" { fatal("set PONTOS_MODEL or pass --model MODEL") }
 	if *contextLimit < 2048 { fatal("context limit must be at least 2048 tokens") }
-	provider, err := openai.New(openai.Config{BaseURL:*baseURL, APIKey:os.Getenv("PONTOS_API_KEY")})
+	provider, err := openai.New(openai.Config{BaseURL:*baseURL,APIPath:envOr("PONTOS_API_PATH","/chat/completions"),APIKey:os.Getenv("PONTOS_API_KEY"),Organization:os.Getenv("PONTOS_ORGANIZATION"),TokenField:envOr("PONTOS_TOKEN_FIELD","max_tokens"),Timeout:time.Duration(envInt("PONTOS_TIMEOUT_SECONDS",90))*time.Second})
 	if err != nil { fatal("configure provider: %v", err) }
 	store, err := openStore(ctx)
 	if err != nil { fatal("open memory: %v", err) }
