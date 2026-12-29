@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"math"
 	"path/filepath"
 	"testing"
 )
@@ -94,6 +95,17 @@ func TestRelatedIncludesRelationEvidenceAndRespectsDirection(t *testing.T) {
 	for _, item := range fromObject {
 		if item.ID == evidenceID {
 			t.Fatal("directed relation must not be traversed backwards")
+		}
+	}
+}
+
+func TestAddRelationRejectsNonFiniteConfidence(t *testing.T) {
+	store, err := Open(context.Background(), filepath.Join(t.TempDir(), "graph.db"))
+	if err != nil { t.Fatal(err) }
+	defer store.Close()
+	for _, confidence := range []float64{math.Inf(1), math.NaN()} {
+		if err := store.AddRelation(context.Background(), "a", "related_to", "b", 0, confidence); err == nil {
+			t.Fatalf("expected invalid confidence %v to be rejected", confidence)
 		}
 	}
 }
