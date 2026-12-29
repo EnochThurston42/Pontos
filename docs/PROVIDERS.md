@@ -1,0 +1,69 @@
+# Model providers and runtime configuration
+
+## Goals
+Pontos must not bind cognition, memory, or capability execution to one model vendor. A provider is a transport/API adapter selected by configuration; a model is a selectable deployment exposed by that provider. Provider setup must be possible from the running settings interface, with no hand-editing of source files.
+
+## Provider architecture
+The cognitive runtime depends on a small internal model contract, not vendor SDKs:
+- Generate a response from normalized messages and generation options.
+- Stream response events where the provider supports streaming.
+- Report supported features (streaming, tool calls, JSON/schema output, vision, embeddings) explicitly.
+- Normalize provider errors, usage, finish reasons, and model metadata.
+- Accept context cancellation and per-request deadlines.
+Adapters translate between this contract and remote APIs. Keep vendor-specific request/response types inside each adapter. Do not leak vendor types into memory or cognition packages.
+
+### Initial compatibility strategy
+1. **OpenAI-compatible adapter:** configurable base URL, API path mode, model ID, authentication, headers, and timeout. This is the first broad compatibility layer.
+2. **Named presets:** NVIDIA NIM, TokenRouter, and LiteRouter are setup presets that prefill documented endpoint conventions and sensible labels. They remain ordinary provider configurations and must be overrideable.
+3. **Custom endpoint:** allow a user to enter a base URL, API style, model ID, and authentication without adding code.
+4. **Native adapters:** add only when a provider materially differs from supported compatibility protocols or exposes useful features that cannot be represented cleanly.
+Never assume that every service called OpenAI-compatible implements every endpoint or feature identically. Probe or let users explicitly select supported API mode and feature flags. A failed feature probe must not prevent basic text generation.
+A provider profile should contain: stable ID, display name, adapter kind, base URL, API mode, model ID, auth reference, extra headers, enabled state, feature overrides, and timestamps. Secrets are stored separately from ordinary profile fields and never printed in logs.
+
+## Configuration and setup UX
+The settings interface is the primary configuration path. First-run setup should guide a user through:
+1. Choose a preset or custom provider.
+2. Enter endpoint/model details (pre-filled for presets).
+3. Choose authentication (API key, OAuth2 where supported, or no auth for local endpoints).
+4. Enter the credential using a masked input.
+5. Test connection and display a useful, sanitized error.
+6. Choose the default model and save.
+Users can add multiple profiles, test them independently, set a default, and switch models without editing files. Advanced settings remain available but are not required for a basic setup.
+Configuration is persisted locally in SQLite with schema migrations. A human-readable export/import format may be added for backup, but the live database remains the source of truth. Environment variables may override secrets or settings for automation; they should not be the only configuration path.
+
+## Authentication
+Represent authentication as a strategy, not a provider-specific string:
+- none
+- API key (header name and prefix configurable)
+- OAuth2 authorization code with PKCE where an interactive redirect is possible
+- OAuth2 device authorization grant where the provider supports it
+- OAuth2 client credentials for machine-to-machine providers that support it
+OAuth2 settings include issuer/token endpoints, client ID, scopes, redirect/device flow metadata, and token expiry. Client secrets and access/refresh tokens are secret material. Refresh must be serialized per credential to avoid concurrent refresh races. Persist expiry and refresh state safely; never log tokens. Do not claim OAuth2 support for a provider unless its service actually supports a compatible flow.
+On Android/Termux, interactive OAuth callbacks need a documented local redirect strategy. Device authorization is often a better fit when available.
+
+## Reliability controls
+Per-provider and global defaults should include:
+- Request timeout.
+- Maximum retries (including zero).
+- Initial and maximum backoff.
+- Retryable status/error classes.
+- Optional concurrency limit.
+- Connection test timeout.
+Retry only transient failures and requests safe to replay. Handle rate limiting and Retry-After. Use bounded exponential backoff with jitter. Do not retry ordinary authentication, validation, or unsupported-feature errors. Streaming retries are only safe before user-visible output has been emitted; after that, surface the interruption rather than silently replaying the request.
+Expose retry attempts and final failure reason in diagnostics without exposing credentials or sensitive prompt content.
+
+## Live reload and restart semantics
+Settings changes are validated and applied as an atomic new configuration snapshot. New requests use the new snapshot; in-flight requests finish with the snapshot they started with unless cancelled. Provider clients are rebuilt only when their relevant configuration changes. Unchanged clients can be reused.
+The running agent must not require process exit for ordinary changes such as endpoint, model, timeout, retry policy, theme, or default provider. Changes that genuinely require process restart must be identified explicitly and should be rare.
+Use a single configuration manager with immutable snapshots for readers, serialized writes and validation, change notifications, version numbers for diagnostics, and rollback to the previous valid snapshot if reload fails.
+A file watcher is optional, not the primary UX. UI-driven settings changes should apply immediately. If external config import is supported, validate then atomically activate it.
+
+## Security and privacy
+- Restrict local data directory and secret-file permissions.
+- Redact authorization headers, API keys, OAuth tokens, and sensitive query parameters from logs and errors.
+- Do not sync secrets in plain-text exports.
+- Keep provider network access explicit and visible.
+- Never send memory to a provider merely because a profile was configured; context assembly controls what leaves the device.
+
+## Testing requirements
+Every adapter needs request-shape tests, response normalization tests, cancellation tests, timeout tests, and error classification tests using local fixtures. Provider integration tests must be opt-in and must not require real credentials in CI. The generic compatibility adapter should be tested against a local mock HTTP server.
