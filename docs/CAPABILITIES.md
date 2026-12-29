@@ -26,3 +26,11 @@ Every invocation should have:
 - audit event.
 
 A skill can call capabilities only through this contract. This keeps the system composable without making a sprawling integration framework.
+
+## Initial runtime
+
+The registry exposes enabled capability schemas to providers that support tool calls. The agent executes returned calls through the registry, appends bounded results to its working context, and asks the model to continue. The loop has a configurable step ceiling; tool execution never bypasses the registry.
+
+Permissions are checked at execution time, not merely advertised. A capability with declared permissions cannot run until each permission is granted. Registry listings are deterministic. Handler inputs remain capability-owned and must be validated by the handler; JSON Schema is supplied to the model as guidance, not treated as a substitute for validation.
+
+The first built-in capability is read-only `memory_recall`, requiring `memory:read`. No memory-write or arbitrary shell capability is enabled by default.
