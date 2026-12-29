@@ -71,7 +71,6 @@ func(s *Store)Retain(ctx context.Context,m Memory)(int64,error){
 	if m.Kind==""{m.Kind=KindWorldFact}
 	switch m.Kind{case KindWorldFact,KindUserFact,KindExperience,KindInference:default:return 0,fmt.Errorf("unsupported memory kind %q",m.Kind)}
 	if strings.TrimSpace(m.Source)==""{m.Source="unspecified"}
-	if m.Confidence==0 && m.Kind!=KindInference {m.Confidence=1}
 	if m.Confidence<0||m.Confidence>1{return 0,errors.New("confidence must be between 0 and 1")}
 	if m.RecordedAt.IsZero(){m.RecordedAt=time.Now().UTC()}
 	var vf,vu any
