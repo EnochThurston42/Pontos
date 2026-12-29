@@ -101,12 +101,18 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 }
 
 func relevance(query string,m memory.Memory) int {
-	terms:=strings.Fields(strings.ToLower(query))
-	content:=strings.ToLower(m.Content)
-	score:=0
-	for _,term:=range terms {
+	stop := map[string]bool{"the":true,"and":true,"for":true,"with":true,"that":true,"this":true,"from":true,"into":true,"about":true,"what":true,"when":true,"where":true,"how":true,"why":true,"are":true,"was":true,"were":true,"you":true,"your":true}
+	terms:=map[string]bool{}
+	for _,term:=range strings.Fields(strings.ToLower(query)) {
 		term=strings.Trim(term,".,!?;:'\"()[]{}")
-		if len(term)>2 && strings.Contains(content,term) { score++ }
+		if len(term)>2 && !stop[term] { terms[term]=true }
 	}
+	contentTerms:=map[string]bool{}
+	for _,term:=range strings.Fields(strings.ToLower(m.Content)) {
+		term=strings.Trim(term,".,!?;:'\"()[]{}")
+		contentTerms[term]=true
+	}
+	score:=0
+	for term:=range terms { if contentTerms[term] { score++ } }
 	return score
 }
