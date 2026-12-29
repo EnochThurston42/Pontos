@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -65,8 +66,8 @@ func (s *Store) AddRelation(ctx context.Context, subject, predicate, object stri
 	if subject == "" || object == "" || predicate == "" {
 		return errors.New("subject, predicate, and object are required")
 	}
-	if confidence < 0 || confidence > 1 {
-		return errors.New("confidence must be between 0 and 1")
+	if math.IsNaN(confidence) || math.IsInf(confidence, 0) || confidence < 0 || confidence > 1 {
+		return errors.New("confidence must be a finite number between 0 and 1")
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
