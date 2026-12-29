@@ -96,6 +96,8 @@ func askCommand(ctx context.Context, args []string) {
 	contextLimit := fs.Int("context-limit", envInt("PONTOS_CONTEXT_LIMIT", 32768), "input context limit or conservative fallback")
 	maxOutput := fs.Int("max-output", envInt("PONTOS_MAX_OUTPUT", 2048), "maximum generated tokens")
 	_ = fs.Parse(args)
+	contextFlagSet:=false
+	fs.Visit(func(f *flag.Flag){if f.Name=="context-limit"{contextFlagSet=true}})
 	task := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if task == "" { fatal("ask requires a question") }
 	if strings.TrimSpace(*modelID) == "" { fatal("set PONTOS_MODEL or pass --model MODEL") }
@@ -111,6 +113,7 @@ func askCommand(ctx context.Context, args []string) {
 	inputLimit:=*contextLimit
 	if profileFound { inputLimit=profile.InputLimit }
 	if os.Getenv("PONTOS_CONTEXT_LIMIT")!="" { inputLimit=envInt("PONTOS_CONTEXT_LIMIT",inputLimit) }
+	if contextFlagSet { inputLimit=*contextLimit }
 	outputLimit:=envInt("PONTOS_OUTPUT_LIMIT",*maxOutput)
 	combinedLimit:=0
 	if profileFound {
@@ -119,7 +122,7 @@ func askCommand(ctx context.Context, args []string) {
 	}
 	workingBudget:=envInt("PONTOS_WORKING_BUDGET",32768)
 	if profileFound && profile.WorkingBudget>0 && os.Getenv("PONTOS_WORKING_BUDGET")=="" { workingBudget=profile.WorkingBudget }
-	known:=profileFound||os.Getenv("PONTOS_CONTEXT_LIMIT")!=""||*contextLimit!=32768
+	known:=profileFound||os.Getenv("PONTOS_CONTEXT_LIMIT")!=""||contextFlagSet
 	worker, err := agent.New(provider, store, agent.Config{
 		Model:*modelID,
 		Limits:contextbudget.Limits{InputTokens:inputLimit,OutputTokens:outputLimit,CombinedTokens:combinedLimit,Known:known},
