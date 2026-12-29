@@ -107,6 +107,21 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 			Model:a.config.Model,Messages:messages,MaxOutputTokens:a.config.MaxOutputTokens,
 			Temperature:a.config.Temperature,Tools:tools,
 		})
+		if err!=nil && step==0 && len(selected)>0 && isContextOverflow(err) {
+			retryPolicy:=a.config.Budget
+			retryPolicy.InitialTokens=contextbudget.Adjust(plan.WorkingBudget,2048,plan.HardInputLimit,0,true)
+			retryPlan,retryErr:=contextbudget.Calculate(a.config.Limits,retryPolicy)
+			if retryErr==nil {
+				retryMessages:=[]model.Message{
+					{Role:model.RoleSystem,Content:a.config.SystemPrompt},
+					{Role:model.RoleUser,Content:"Current goal: "+task},
+				}
+				if countMessages(retryMessages)<=retryPlan.UsableInput {
+					result,err=a.provider.Generate(ctx,model.Generation{Model:a.config.Model,Messages:retryMessages,MaxOutputTokens:a.config.MaxOutputTokens,Temperature:a.config.Temperature,Tools:tools})
+					if err==nil { plan=retryPlan;messages=retryMessages;selected=nil }
+				}
+			}
+		}
 		if err!=nil { return RunResult{},fmt.Errorf("agent inference: %w",err) }
 		totalUsage.InputTokens+=result.Usage.InputTokens
 		totalUsage.OutputTokens+=result.Usage.OutputTokens
@@ -154,4 +169,13 @@ func relevance(query string,m memory.Memory) int {
 	score:=0
 	for term:=range terms { if contentTerms[term] { score++ } }
 	return score
+}
+
+func isContextOverflow(err error) bool {
+	if err==nil{return false}
+	message:=strings.ToLower(err.Error())
+	for _,needle:=range []string{"context length","context window","maximum context","too many tokens","prompt is too long","input token limit","maximum input tokens"} {
+		if strings.Contains(message,needle){return true}
+	}
+	return false
 }
