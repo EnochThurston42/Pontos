@@ -20,3 +20,11 @@ func TestCatalogRejectsInvalidMetadata(t *testing.T){
 	c:=NewCatalog()
 	if err:=c.SetCatalog("provider","model",MetadataRecord{Info:ModelInfo{InputLimit:0},Confidence:1});err==nil{t.Fatal("expected invalid limit")}
 }
+
+func TestUserOverrideTakesPrecedenceOverCatalog(t *testing.T) {
+	c:=NewCatalog()
+	if err:=c.SetCatalog("p","m",MetadataRecord{Info:ModelInfo{InputLimit:100000},Confidence:.9});err!=nil{t.Fatal(err)}
+	if err:=c.SetUserOverride("p","m",MetadataRecord{Info:ModelInfo{InputLimit:64000},Confidence:1});err!=nil{t.Fatal(err)}
+	got,err:=c.Resolve("p","m",32000,2048);if err!=nil{t.Fatal(err)}
+	if got.Info.InputLimit!=64000||got.Source!=SourceUserOverride{t.Fatalf("explicit override should win: %+v",got)}
+}
