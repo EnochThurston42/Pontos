@@ -15,35 +15,50 @@ const (
 	mutedBlue = "\x1b[38;2;91;133;171m"
 )
 
-// PrintBanner writes Pontos's compact identity mark. Color is enabled only
-// when the destination is a terminal, unless PONTOS_COLOR=always is set.
+const bannerWidth = 33
+
+// PrintBanner writes Pontos's terminal identity: a balanced network/compass
+// mark that suggests connected ideas and a central point of attention.
 func PrintBanner(w io.Writer) {
 	colored := colorEnabled(w)
 	lines := []struct {
 		color string
 		text  string
 	}{
-		{oceanBlue,  "              _"},
-		{iceBlue,    "       _.-'~~~ ~~~'-._"},
-		{oceanBlue,  "     .'   .-~~~~~-.   '."},
-		{iceBlue,    "    /   .'  .---.  '.   \\"},
-		{oceanBlue,  "   ;   /   /     \\   \\   ;"},
-		{iceBlue,    "   |  ;   |  .-.  |   ;  |"},
-		{oceanBlue,  "   ;   \\   \\ '-' /   /   ;"},
-		{iceBlue,    "    \\   '.  '---'  .'   /"},
-		{oceanBlue,  "     '.   '-.____.-'   .'"},
-		{mutedBlue,  "       '-._________.-'"},
-		{softWhite,  "          P O N T O S"},
-		{mutedBlue,  "       your mind, in motion"},
+		{oceanBlue,  "o"},
+		{mutedBlue,  "|"},
+		{iceBlue,    " .------+------."},
+		{oceanBlue,  ".-'       |       '-."},
+		{iceBlue,    "/    .----+----.    \\"},
+		{oceanBlue,  "o----|     P     |----o"},
+		{iceBlue,    "\\    '----+----'    /"},
+		{oceanBlue,  " '-.       |       .-'"},
+		{iceBlue,    "   '------+------'"},
+		{mutedBlue,  "|"},
+		{oceanBlue,  "o"},
+		{softWhite,  "P O N T O S"},
+		{mutedBlue,  "your mind, in motion"},
 	}
-	for _, line := range lines {
+	for i, line := range lines {
+		text := centerLine(line.text, bannerWidth)
 		if colored {
-			_, _ = fmt.Fprintln(w, line.color+line.text+reset)
+			_, _ = fmt.Fprintln(w, line.color+text+reset)
 		} else {
-			_, _ = fmt.Fprintln(w, line.text)
+			_, _ = fmt.Fprintln(w, text)
+		}
+		if i == 10 {
+			_, _ = fmt.Fprintln(w)
 		}
 	}
 	_, _ = fmt.Fprintln(w)
+}
+
+func centerLine(s string, width int) string {
+	if len(s) >= width {
+		return s
+	}
+	left := (width - len(s)) / 2
+	return strings.Repeat(" ", left) + s
 }
 
 func colorEnabled(w io.Writer) bool {
