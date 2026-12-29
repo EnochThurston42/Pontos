@@ -26,11 +26,17 @@ Requires Go 1.23+.
 go mod tidy
 go test ./...
 go build -o pontos ./cmd/pontos
+
+# Configure a provider and ask Pontos a question
+export PONTOS_BASE_URL="https://api.openai.com/v1"
+export PONTOS_API_KEY="your-api-key"
+export PONTOS_MODEL="your-model-id"
+./pontos ask "What do you remember about this task?"
 ```
 
 In Termux, install Go and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
 
-## Current direction
+## First inference path\n\nThe initial `pontos ask` command uses an OpenAI-compatible Chat Completions endpoint, retrieves relevant local memories, assembles a bounded context, and sends one inference request. Configure `PONTOS_BASE_URL`, `PONTOS_MODEL`, and `PONTOS_API_KEY`. For local endpoints, the API key may be omitted. Unknown context limits default conservatively to 32K; set `PONTOS_CONTEXT_LIMIT` only when you know the deployment limit. The working budget starts at 32K and can be adjusted with `PONTOS_WORKING_BUDGET` and `PONTOS_MAX_WORKING_BUDGET`.\n\nThis is an initial single-inference path, not yet a multi-step tool-using agent.\n\n## Current direction
 
 1. Durable memory with provenance, temporal validity, entities, and relationships.
 2. Retrieval that combines lexical relevance, recency, confidence, and graph context.
