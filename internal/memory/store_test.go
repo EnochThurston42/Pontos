@@ -1,6 +1,6 @@
 package memory
 
-import("context";"path/filepath";"testing")
+import("context";"path/filepath";"testing";"time")
 func TestRetainRecallAndEpistemicType(t *testing.T){
 	ctx:=context.Background();s,err:=Open(ctx,filepath.Join(t.TempDir(),"memory.db"));if err!=nil{t.Fatal(err)};defer s.Close()
 	id,err:=s.Retain(ctx,Memory{Kind:KindInference,Content:"This is a tentative hypothesis",Source:"reflection",Confidence:.4});if err!=nil{t.Fatal(err)}
