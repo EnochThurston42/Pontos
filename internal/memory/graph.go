@@ -127,19 +127,23 @@ func (s *Store) Related(ctx context.Context, entityName string, depth, limit int
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-WITH RECURSIVE reachable(entity_id, hops) AS (
-  SELECT id, 0 FROM entities WHERE canonical_name=?
+WITH RECURSIVE reachable(entity_id, hops, evidence_id) AS (
+  SELECT id, 0, NULL FROM entities WHERE canonical_name=?
   UNION
-  SELECT CASE WHEN r.subject_entity_id=reachable.entity_id THEN r.object_entity_id ELSE r.subject_entity_id END,
-         reachable.hops+1
+  SELECT r.object_entity_id, reachable.hops+1, r.source_memory_id
   FROM relations r
-  JOIN reachable ON r.subject_entity_id=reachable.entity_id OR r.object_entity_id=reachable.entity_id
+  JOIN reachable ON r.subject_entity_id=reachable.entity_id
   WHERE reachable.hops < ?
 )
 SELECT DISTINCT m.id,m.kind,m.content,m.source,m.confidence,m.recorded_at,m.valid_from,m.valid_until
 FROM reachable
-JOIN memory_entities me ON me.entity_id=reachable.entity_id
-JOIN memories m ON m.id=me.memory_id
+JOIN memories m ON (
+  m.id=reachable.evidence_id
+  OR EXISTS (
+    SELECT 1 FROM memory_entities me
+    WHERE me.entity_id=reachable.entity_id AND me.memory_id=m.id
+  )
+)
 ORDER BY m.recorded_at DESC
 LIMIT ?`, entityName, depth, limit)
 	if err != nil {
