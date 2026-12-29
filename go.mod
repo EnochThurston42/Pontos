@@ -1,4 +1,4 @@
-module github.com/EnochThurston42/Pontus
+module github.com/EnochThurston42/Pontos
 
 go 1.23.0
 
