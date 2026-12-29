@@ -41,7 +41,7 @@ type Plan struct {
 func (p Policy) Normalize() Policy {
 	if p.MinimumTokens <= 0 { p.MinimumTokens = 2048 }
 	if p.InitialTokens <= 0 { p.InitialTokens = 32768 }
-	if p.MaximumTokens <= 0 { p.MaximumTokens = p.InitialTokens }
+	if p.MaximumTokens <= 0 { p.MaximumTokens = 256000 }
 	if p.InitialTokens < p.MinimumTokens { p.InitialTokens = p.MinimumTokens }
 	if p.MaximumTokens < p.InitialTokens { p.MaximumTokens = p.InitialTokens }
 	if p.OutputReserve < 0 { p.OutputReserve = 0 }
@@ -56,6 +56,7 @@ func (p Policy) Normalize() Policy {
 func Calculate(l Limits, p Policy) (Plan, error) {
 	p = p.Normalize()
 	if l.InputTokens <= 0 { return Plan{}, errors.New("input token limit or conservative fallback is required") }
+	if l.OutputTokens > 0 && p.OutputReserve > l.OutputTokens { p.OutputReserve = l.OutputTokens }
 	hard := l.InputTokens
 	if l.CombinedTokens > 0 {
 		combinedInput := l.CombinedTokens - p.OutputReserve
