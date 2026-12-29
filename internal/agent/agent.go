@@ -74,6 +74,7 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 	var selected []memory.Memory
 	used:=essentialTokens
 	for _, item := range candidates {
+		if relevance(task, item) == 0 { continue }
 		block:=fmt.Sprintf("\n- [%s | source=%s | confidence=%.2f] %s",item.Kind,item.Source,item.Confidence,item.Content)
 		cost:=contextbudget.EstimateTokens(block)
 		if used+cost>plan.UsableInput { continue }
