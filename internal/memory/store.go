@@ -113,6 +113,40 @@ func(s *Store)Recall(ctx context.Context,q string,limit int)([]Memory,error){
 		if score>0{ranked=append(ranked,candidate{memory:m,score:score})}
 	}
 	if err:=rows.Err();err!=nil{return nil,err}
+	if err:=rows.Close();err!=nil{return nil,err}
+
+	// Resolve query terms to entities, then use a bounded graph walk to add
+	// connected memories that have no lexical overlap with the query.
+	positions:=make(map[int64]int,len(ranked))
+	for i:=range ranked { positions[ranked[i].memory.ID]=i }
+	graphScores:=make(map[int64]float64)
+	for _,term:=range terms {
+		entityRows,queryErr:=s.db.QueryContext(ctx,"SELECT canonical_name FROM entities WHERE canonical_name LIKE ? ORDER BY length(canonical_name) LIMIT 8","%"+term+"%")
+		if queryErr!=nil{return nil,fmt.Errorf("resolve recall entities: %w",queryErr)}
+		var names []string
+		for entityRows.Next() {
+			var name string
+			if scanErr:=entityRows.Scan(&name);scanErr!=nil{entityRows.Close();return nil,scanErr}
+			names=append(names,name)
+		}
+		if queryErr=entityRows.Err();queryErr!=nil{entityRows.Close();return nil,queryErr}
+		entityRows.Close()
+		for _,name:=range names {
+			related,relatedErr:=s.Related(ctx,name,2,candidateLimit)
+			if relatedErr!=nil{return nil,fmt.Errorf("graph recall for %q: %w",name,relatedErr)}
+			for _,item:=range related {
+				graphScores[item.ID]+=1.5
+				if _,exists:=positions[item.ID];!exists {
+					positions[item.ID]=len(ranked)
+					ageDays:=now.Sub(item.RecordedAt).Hours()/24
+					if ageDays<0{ageDays=0}
+					base:=2.0+item.Confidence*2+0.5/(1+ageDays/60)
+					ranked=append(ranked,candidate{memory:item,score:base})
+				}
+			}
+		}
+	}
+	for id,boost:=range graphScores { if index,exists:=positions[id];exists { ranked[index].score+=boost } }
 	sort.SliceStable(ranked,func(i,j int)bool{
 		if ranked[i].score==ranked[j].score{return ranked[i].memory.RecordedAt.After(ranked[j].memory.RecordedAt)}
 		return ranked[i].score>ranked[j].score
