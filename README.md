@@ -4,7 +4,7 @@
 
 Pontos is an experiment in building an agent that improves its internal models and procedures through experience instead of growing by accumulating integrations. Its center is a durable, inspectable memory and learning system. Tools are capabilities at the edge—not the architecture.
 
-> **Status:** early prototype. The current milestone establishes the local memory substrate, capability discipline, and evidence-gated improvement proposals. It is not yet a complete autonomous agent.
+> **Status:** early prototype. The first model-backed agent loop can retrieve local memories, call enabled capabilities, and continue reasoning within a bounded context. Interactive sessions, streaming, richer memory consolidation, and self-improvement remain in development.
 
 ## Principles
 
@@ -34,13 +34,13 @@ export PONTOS_MODEL="your-model-id"
 ./pontos ask "What do you remember about this task?"
 ```
 
-In Termux, install Go and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
+In Termux, run `pkg update && pkg install golang git`, clone the repository, and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
 
 ## First inference path
 
 The initial `pontos ask` command uses an OpenAI-compatible Chat Completions endpoint, retrieves relevant local memories, assembles a bounded context, and sends one inference request. Configure `PONTOS_BASE_URL`, `PONTOS_MODEL`, and `PONTOS_API_KEY`. For local endpoints, the API key may be omitted. Unknown context limits default conservatively to 32K; set `PONTOS_CONTEXT_LIMIT` only when you know the deployment limit. The working budget starts at 32K and adapts from reported token usage. Per-model context limits can be saved with `pontos model set-limits --provider openai-compatible --model MODEL --input TOKENS --output TOKENS`; Pontos loads that model's profile automatically. `pontos model show --provider openai-compatible --model MODEL` displays the saved limits and working budget. `PONTOS_WORKING_BUDGET` and `PONTOS_MAX_WORKING_BUDGET` can override the defaults.
 
-This is an initial single-inference path, not yet a multi-step tool-using agent.
+The agent supports bounded multi-step tool calls. Its first built-in capability is read-only `memory_recall`; capability permissions are checked before execution. It is not yet a persistent interactive chat session or a general-purpose autonomous planner.
 
 ## Current direction
 
