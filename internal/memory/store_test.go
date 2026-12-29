@@ -7,6 +7,11 @@ func TestRetainRecallAndEpistemicType(t *testing.T){
 	got,err:=s.Recall(ctx,"tentative hypothesis",5);if err!=nil{t.Fatal(err)}
 	if len(got)!=1||got[0].ID!=id||got[0].Kind!=KindInference||got[0].Confidence!=.4{t.Fatalf("unexpected recall: %#v",got)}
 }
+func TestZeroConfidenceIsPreserved(t *testing.T){
+ s,err:=Open(context.Background(),filepath.Join(t.TempDir(),"memory.db"));if err!=nil{t.Fatal(err)};defer s.Close()
+ id,err:=s.Retain(context.Background(),Memory{Kind:KindWorldFact,Content:"uncertain observation",Confidence:0});if err!=nil{t.Fatal(err)}
+ got,err:=s.Recall(context.Background(),"uncertain observation",1);if err!=nil{t.Fatal(err)};if len(got)!=1||got[0].ID!=id||got[0].Confidence!=0{t.Fatalf("zero confidence was changed: %#v",got)}
+}
 func TestRejectsEmptyAndInvalidConfidence(t *testing.T){
 	s,err:=Open(context.Background(),filepath.Join(t.TempDir(),"memory.db"));if err!=nil{t.Fatal(err)};defer s.Close()
 	if _,err=s.Retain(context.Background(),Memory{Content:" "});err==nil{t.Fatal("expected empty content error")}
