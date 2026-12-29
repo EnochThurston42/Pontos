@@ -100,6 +100,7 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 			tools=append(tools,model.ToolDefinition{Name:spec.Name,Description:spec.Description,Parameters:spec.InputSchema})
 		}
 	}
+	var totalUsage model.Usage
 	for step:=0;step<a.config.MaxSteps;step++ {
 		if countMessages(messages)>plan.UsableInput { return RunResult{},errors.New("assembled agent context exceeds its usable budget") }
 		result,err:=a.provider.Generate(ctx,model.Generation{
@@ -107,7 +108,10 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 			Temperature:a.config.Temperature,Tools:tools,
 		})
 		if err!=nil { return RunResult{},fmt.Errorf("agent inference: %w",err) }
-		if len(result.ToolCalls)==0 { return RunResult{Response:result,Context:plan,MemoriesUsed:len(selected)},nil }
+		totalUsage.InputTokens+=result.Usage.InputTokens
+		totalUsage.OutputTokens+=result.Usage.OutputTokens
+		totalUsage.TotalTokens+=result.Usage.TotalTokens
+		if len(result.ToolCalls)==0 { result.Usage=totalUsage; return RunResult{Response:result,Context:plan,MemoriesUsed:len(selected)},nil }
 		if a.capabilities==nil { return RunResult{},errors.New("model requested tools but no capability registry is configured") }
 		messages=append(messages,model.Message{Role:model.RoleAssistant,Content:result.Text,ToolCalls:result.ToolCalls})
 		for _,call:=range result.ToolCalls {
