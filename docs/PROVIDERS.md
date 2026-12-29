@@ -31,6 +31,61 @@ The settings interface is the primary configuration path. First-run setup should
 Users can add multiple profiles, test them independently, set a default, and switch models without editing files. Advanced settings remain available but are not required for a basic setup.
 Configuration is persisted locally in SQLite with schema migrations. A human-readable export/import format may be added for backup, but the live database remains the source of truth. Environment variables may override secrets or settings for automation; they should not be the only configuration path.
 
+
+## Model-aware context management
+
+Context capacity is discovered per selected model and provider deployment. It is not a single global setting and must never be inferred solely from a provider brand.
+
+For each model profile, maintain a capability record with:
+- provider-reported model identity and resolved model ID/alias;
+- maximum input/context tokens when authoritatively documented or reported;
+- maximum output tokens and any combined input/output constraint;
+- tokenizer identity or token-counting method;
+- context-window metadata source, observation time, and confidence;
+- feature support and provider-specific deployment limits.
+
+Use sources in descending order of trust: explicit deployment metadata/API response, maintained provider/model catalog, then a user-confirmed override. If capacity is unknown, use a conservative configurable estimate and label it as estimated. Never silently assume a large context window from a model name. Model aliases and provider-specific deployments can have different limits.
+
+### Context window versus working budget
+
+The advertised maximum context window is a hard capacity ceiling, not a target. Pontos maintains a separate **working context budget** for each model profile and task.
+
+For example, a model with a documented 1M-token window may initially receive a 32K-token working budget. Pontos can increase that budget when the task genuinely benefits from more evidence and the available resources justify it. A model whose actual limit is 32K must never be sent a 1M-token request.
+
+The usable input budget is calculated for each request, accounting for:
+- the model/deployment input limit;
+- output-token reservation;
+- system and protocol overhead;
+- tool schemas and expected tool results;
+- safety margin for tokenizer/counting uncertainty;
+- task-specific working budget and resource policy.
+
+Conceptually:
+
+`usable_input = min(model_input_limit, deployment_input_limit, working_budget) - reserved_overhead - output_reserve - safety_margin`
+
+The exact accounting must respect whether a provider defines its limit as input-only or combined input-plus-output.
+
+### Adaptive context assembly
+
+Do not append the full conversation or dump the memory database into a prompt. Build context from the current goal:
+1. Identify task, constraints, active subgoals, and unresolved questions.
+2. Retrieve candidate memories, evidence, episodes, and procedures.
+3. Rank by task relevance, evidential quality, recency where meaningful, dependencies, and diversity.
+4. Deduplicate and compress without discarding provenance or uncertainty.
+5. Count tokens using the model's tokenizer when available; otherwise use a conservative estimator.
+6. Fit the result within the current working budget, reserving space for generation and tool activity.
+7. Expand the working budget only when useful evidence cannot fit and the model's true limit allows it.
+8. Record actual provider usage and adjust estimates for future requests.
+
+The working budget should be a soft, adaptive control. The provider/model limit is a hard boundary. A context overflow should trigger one controlled reassembly with a smaller budget where safe, not an unbounded retry loop.
+
+### Context policy and learning
+
+Keep per-model working budgets and tokenization calibration separate. Different models may have different tokenizer behavior, context limits, output ceilings, and performance/cost tradeoffs. Track actual usage, truncation, latency, errors, and task outcomes to improve budgeting. Do not assume that a larger prompt improves results.
+
+Users can inspect and override working-budget policies in settings, but routine context sizing should be automatic. The user should not need to manually select 32K versus 128K for every request.
+
 ## Authentication
 Represent authentication as a strategy, not a provider-specific string:
 - none
