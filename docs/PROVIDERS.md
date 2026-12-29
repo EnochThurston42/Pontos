@@ -20,7 +20,7 @@ Adapters translate between this contract and remote APIs. Keep vendor-specific r
 Never assume that every service called OpenAI-compatible implements every endpoint or feature identically. Probe or let users explicitly select supported API mode and feature flags. A failed feature probe must not prevent basic text generation.
 A provider profile should contain: stable ID, display name, adapter kind, base URL, API mode, model ID, auth reference, extra headers, enabled state, feature overrides, and timestamps. Secrets are stored separately from ordinary profile fields and never printed in logs.
 
-The first implemented adapter is `internal/provider/openai`, using the Chat Completions wire format with configurable endpoint path, bearer key, headers, timeout, and `max_tokens`/`max_completion_tokens` selection. It currently performs non-streaming text generation; streaming and tool-call normalization remain subsequent work.\n\n## Configuration and setup UX
+The first implemented adapter is `internal/provider/openai`, using the Chat Completions wire format with configurable endpoint path, bearer key, headers, timeout, and `max_tokens`/`max_completion_tokens` selection. It currently performs non-streaming text generation and tool-call normalization; streaming remains subsequent work.\n\n## Configuration and setup UX
 The settings interface is the primary configuration path. First-run setup should guide a user through:
 1. Choose a preset or custom provider.
 2. Enter endpoint/model details (pre-filled for presets).
