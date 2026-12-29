@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/EnochThurston42/Pontos/internal/agent"
+	"github.com/EnochThurston42/Pontos/internal/builtin"
+	"github.com/EnochThurston42/Pontos/internal/capability"
 	"github.com/EnochThurston42/Pontos/internal/contextbudget"
 	"github.com/EnochThurston42/Pontos/internal/memory"
 	"github.com/EnochThurston42/Pontos/internal/model"
@@ -107,6 +109,9 @@ func askCommand(ctx context.Context, args []string) {
 	store, err := openStore(ctx)
 	if err != nil { fatal("open memory: %v", err) }
 	defer store.Close()
+	registry:=capability.New()
+	if err:=builtin.RegisterMemoryTools(registry,store);err!=nil{fatal("register built-in capabilities: %v",err)}
+	if err:=registry.SetPermission("memory:read",true);err!=nil{fatal("grant local memory read: %v",err)}
 	home,err:=dataHome();if err!=nil{fatal("resolve data directory: %v",err)}
 	profiles:=model.ProfileStore{Path:filepath.Join(home,"models.json")}
 	profile,profileFound,err:=profiles.Get("openai-compatible",*modelID);if err!=nil{fatal("load model profile: %v",err)}
@@ -128,6 +133,7 @@ func askCommand(ctx context.Context, args []string) {
 		Limits:contextbudget.Limits{InputTokens:inputLimit,OutputTokens:outputLimit,CombinedTokens:combinedLimit,Known:known},
 		Budget:contextbudget.Policy{InitialTokens:workingBudget,MaximumTokens:envInt("PONTOS_MAX_WORKING_BUDGET",256000),OutputReserve:*maxOutput,ProtocolOverhead:1024,SafetyMargin:1024},
 		MaxOutputTokens:*maxOutput,
+		Capabilities:registry,
 	})
 	if err != nil { fatal("initialize agent: %v", err) }
 	result, err := worker.Run(ctx, task)
