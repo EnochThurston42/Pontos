@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/EnochThurston42/Pontos/internal/capability"
@@ -72,11 +71,9 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 	}
 	candidates,err := a.memories.Recall(ctx,task,a.config.MemoryLimit)
 	if err != nil { return RunResult{},fmt.Errorf("retrieve memories: %w",err) }
-	sort.SliceStable(candidates,func(i,j int)bool{
-		si,sj:=relevance(task,candidates[i]),relevance(task,candidates[j])
-		if si==sj { return candidates[i].RecordedAt.After(candidates[j].RecordedAt) }
-		return si>sj
-	})
+	// Recall owns retrieval ranking: it can combine lexical relevance with
+	// confidence, temporal validity, and recency. Re-sorting here by a simpler
+	// token count would discard those richer signals.
 	var selected []memory.Memory
 	used:=essentialTokens
 	var userContent strings.Builder
