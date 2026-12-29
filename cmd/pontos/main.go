@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/EnochThurston42/Pontus/internal/memory"
+	"github.com/EnochThurston42/Pontos/internal/memory"
 )
 
 func main() {
