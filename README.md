@@ -20,23 +20,38 @@ Pontos is an experiment in building an agent that improves its internal models a
 
 ## Setup
 
-**Termux (one setup command after cloning):**
+### Termux
+
+If you have not cloned Pontos yet, run:
 
 ```sh
+pkg install -y git
+git clone https://github.com/EnochThurston42/Pontos.git
+cd Pontos
 bash setup.sh
 ```
 
-The setup script resolves dependencies (including generating any missing Go checksums), runs the test suite, builds Pontos, and installs the `pontos` command into Termux's executable directory. If Go is missing, it offers to install it through `pkg`.
-
-On desktop Linux/macOS, install Go 1.23 or newer, clone the repository, and run `bash setup.sh`. The executable is installed to `$HOME/.local/bin`.
-
-To build manually instead:
+If the repository is already on your device, the only setup command is:
 
 ```sh
-go mod tidy
-go test ./...
-go build -o pontos ./cmd/pontos
+cd ~/Pontos && bash setup.sh
 ```
+
+That's it. The script checks for Go (and installs it through Termux if needed), resolves dependencies and generates missing checksums, runs the tests, builds Pontos, and installs the `pontos` command into Termux's executable directory.
+
+Start Pontos with:
+
+```sh
+pontos
+```
+
+See available commands with `pontos --help`.
+
+### Desktop
+
+Install Go 1.23 or newer, clone the repository, and run `bash setup.sh`. The executable is installed to `$HOME/.local/bin`.
+
+The setup script is the recommended path on every platform. Manual Go commands are only needed when developing Pontos itself.
 
 Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
 
