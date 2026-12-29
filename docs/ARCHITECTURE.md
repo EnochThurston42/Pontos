@@ -32,6 +32,22 @@ The cycle is iterative. A model response is not automatically a memory or a veri
 
 The model's hard context ceiling, Pontos' adaptive working budget, and long-term memory are separate things. Context assembly should retrieve evidence for the active goal and fit it to the current model's usable input budget. It must not append the entire transcript or dump the memory database into a prompt. Start with a modest working budget and expand only when measured task needs justify it.
 
+
+## Resource-aware execution
+
+Versatility must not require every subsystem to run on every turn. Pontos should use **complexity on demand**:
+
+- Keep the core runtime small and start only the services required for the current task.
+- Load optional capabilities, retrieval paths, model adapters, and local inference components lazily.
+- Prefer deterministic local operations for routing, filtering, ranking, validation, and simple transformations; spend model calls on tasks that actually need reasoning or generation.
+- Bound every operation by time, memory, output size, recursion/step count, and cancellation.
+- Use staged retrieval: begin with inexpensive lexical, temporal, and indexed graph lookup; invoke semantic search, reranking, or deeper reflection only when expected value justifies their cost.
+- Consolidation and maintenance are opportunistic, resumable jobs. They must not block an interactive turn or require an always-on daemon.
+- Cache reusable metadata and derived indexes with explicit invalidation; never let caches become the source of truth.
+- Measure startup time, resident memory, CPU time, database work, model calls, tokens, and latency. Optimize against representative Android workloads rather than assuming a design is lightweight.
+
+A capability is not free merely because it is optional. Its activation cost, steady-state cost, dependency footprint, and measured benefit belong in its admission decision. Resource ceilings should be configurable, with conservative Android defaults and graceful degradation when a budget is exhausted.
+
 ## Android constraints
 
 - Foreground operation must remain correct if Android suspends or kills the process.
