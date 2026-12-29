@@ -15,6 +15,7 @@ func TestMemoryRecallCapability(t *testing.T){
 	if _,err:=store.Retain(ctx,memory.Memory{Kind:memory.KindWorldFact,Content:"Solar charge controller regulates battery charging",Source:"manual",Confidence:.9});err!=nil{t.Fatal(err)}
 	registry:=capability.New()
 	if err:=RegisterMemoryTools(registry,store);err!=nil{t.Fatal(err)}
+	if err:=registry.SetPermission("memory:read",true);err!=nil{t.Fatal(err)}
 	out,err:=registry.Execute(ctx,"memory_recall",[]byte(`{"query":"charge controller"}`));if err!=nil{t.Fatal(err)}
 	if !contains(string(out),"Solar charge controller"){t.Fatalf("unexpected output: %s",out)}
 	if _,err:=registry.Execute(ctx,"memory_recall",[]byte(`{"query":""}`));err==nil{t.Fatal("expected empty query error")}
