@@ -3,6 +3,7 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 )
@@ -16,11 +17,24 @@ const (
 	RoleTool Role = "tool"
 )
 
+type ToolDefinition struct {
+	Name string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Parameters json.RawMessage `json:"parameters"`
+}
+
+type ToolCall struct {
+	ID string `json:"id"`
+	Name string `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+}
+
 type Message struct {
 	Role Role `json:"role"`
 	Content string `json:"content"`
 	Name string `json:"name,omitempty"`
 	ToolCallID string `json:"tool_call_id,omitempty"`
+	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 }
 
 type Generation struct {
@@ -29,6 +43,7 @@ type Generation struct {
 	MaxOutputTokens int
 	Temperature *float64
 	Stop []string
+	Tools []ToolDefinition
 }
 
 type Usage struct {
@@ -42,6 +57,7 @@ type Result struct {
 	FinishReason string
 	Usage Usage
 	Model string
+	ToolCalls []ToolCall
 }
 
 type Capabilities struct {
@@ -78,10 +94,11 @@ func ValidateGeneration(g Generation) error {
 		case RoleSystem, RoleUser, RoleAssistant, RoleTool:
 		default: return errors.New("message has unsupported role at index " + itoa(i))
 		}
-		if strings.TrimSpace(m.Content) == "" { return errors.New("message content is empty at index " + itoa(i)) }
+		if strings.TrimSpace(m.Content) == "" && len(m.ToolCalls)==0 { return errors.New("message content is empty at index " + itoa(i)) }
 	}
 	if g.MaxOutputTokens < 0 { return errors.New("maximum output tokens cannot be negative") }
 	if g.Temperature != nil && (*g.Temperature < 0 || *g.Temperature > 2) { return errors.New("temperature must be between 0 and 2") }
+	for _,tool:=range g.Tools { if strings.TrimSpace(tool.Name)=="" { return errors.New("tool name is required") }; if !json.Valid(tool.Parameters) { return errors.New("tool parameters must be valid JSON") } }
 	return nil
 }
 
