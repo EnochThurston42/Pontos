@@ -39,6 +39,14 @@ func TestEntityLinksAndBoundedGraphRecall(t *testing.T) {
 	if len(related) != 2 {
 		t.Fatalf("expected both directly and indirectly linked memories, got %#v", related)
 	}
+	// Recall by one entity should also surface facts attached to a connected entity.
+	byEntity, err := store.Recall(ctx, "Alice", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(byEntity) != 2 {
+		t.Fatalf("expected graph recall to include Acme fact, got %#v", byEntity)
+	}
 	if _, err := store.Related(ctx, "Alice", 99, 10); err != nil {
 		t.Fatalf("bounded traversal failed: %v", err)
 	}
