@@ -36,7 +36,13 @@ export PONTOS_MODEL="your-model-id"
 
 In Termux, install Go and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
 
-## First inference path\n\nThe initial `pontos ask` command uses an OpenAI-compatible Chat Completions endpoint, retrieves relevant local memories, assembles a bounded context, and sends one inference request. Configure `PONTOS_BASE_URL`, `PONTOS_MODEL`, and `PONTOS_API_KEY`. For local endpoints, the API key may be omitted. Unknown context limits default conservatively to 32K; set `PONTOS_CONTEXT_LIMIT` only when you know the deployment limit. The working budget starts at 32K and can be adjusted with `PONTOS_WORKING_BUDGET` and `PONTOS_MAX_WORKING_BUDGET`.\n\nThis is an initial single-inference path, not yet a multi-step tool-using agent.\n\n## Current direction
+## First inference path
+
+The initial `pontos ask` command uses an OpenAI-compatible Chat Completions endpoint, retrieves relevant local memories, assembles a bounded context, and sends one inference request. Configure `PONTOS_BASE_URL`, `PONTOS_MODEL`, and `PONTOS_API_KEY`. For local endpoints, the API key may be omitted. Unknown context limits default conservatively to 32K; set `PONTOS_CONTEXT_LIMIT` only when you know the deployment limit. The working budget starts at 32K and adapts from reported token usage. Per-model context limits can be saved with `pontos model set-limits --provider openai-compatible --model MODEL --input TOKENS --output TOKENS`; Pontos loads that model's profile automatically. `pontos model show --provider openai-compatible --model MODEL` displays the saved limits and working budget. `PONTOS_WORKING_BUDGET` and `PONTOS_MAX_WORKING_BUDGET` can override the defaults.
+
+This is an initial single-inference path, not yet a multi-step tool-using agent.
+
+## Current direction
 
 1. Durable memory with provenance, temporal validity, entities, and relationships.
 2. Retrieval that combines lexical relevance, recency, confidence, and graph context.
