@@ -39,7 +39,7 @@ In Termux, install Go and run the same commands. Data defaults to `$HOME/.pontos
 5. Skill learning from repeated outcomes, with evaluation and rollback.
 6. A minimal explicit capability runtime with per-capability permissions.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MEMORY.md](docs/MEMORY.md), [docs/COGNITION.md](docs/COGNITION.md), and [docs/SELF_IMPROVEMENT.md](docs/SELF_IMPROVEMENT.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MEMORY.md](docs/MEMORY.md), [docs/COGNITION.md](docs/COGNITION.md), [docs/SELF_IMPROVEMENT.md](docs/SELF_IMPROVEMENT.md), [docs/PROVIDERS.md](docs/PROVIDERS.md), and [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Name
 
