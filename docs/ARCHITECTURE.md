@@ -46,6 +46,15 @@ Versatility must not require every subsystem to run on every turn. Pontos should
 - Cache reusable metadata and derived indexes with explicit invalidation; never let caches become the source of truth.
 - Measure startup time, resident memory, CPU time, database work, model calls, tokens, and latency. Optimize against representative Android workloads rather than assuming a design is lightweight.
 
+Efficiency is a first-class cognitive property, not merely a small binary or low idle-RAM target. Pontos should seek high useful work per unit of latency, tokens, memory, CPU, energy, and external calls. Apply selective computation:
+
+- Activate only the memories, capabilities, and reasoning stages relevant to the current goal; keep the rest dormant.
+- Use the cheapest adequate method first, then escalate effort when uncertainty, task complexity, or observed failure warrants it.
+- Reuse validated procedures and intermediate results when their assumptions still hold; invalidate them when context or evidence changes.
+- Stop when the goal's success criteria are met or when additional computation has low expected value. Make uncertainty visible rather than spending indefinitely to manufacture confidence.
+- Parallelize independent work only when the latency benefit outweighs scheduling, memory, and coordination costs.
+- Adapt effort to the task: a simple lookup should stay simple, while a difficult task may justify deeper retrieval, reflection, or a stronger model.
+
 A capability is not free merely because it is optional. Its activation cost, steady-state cost, dependency footprint, and measured benefit belong in its admission decision. Resource ceilings should be configurable, with conservative Android defaults and graceful degradation when a budget is exhausted.
 
 ## Android constraints
