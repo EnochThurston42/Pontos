@@ -46,11 +46,22 @@ func usage() {
 	fmt.Print(`Pontos — local-first cognitive agent
 
 Usage:
+  pontos ask [--model ID] [--base-url URL] [--context-limit TOKENS] QUESTION
   pontos memory retain --type fact|user|experience|inference --content TEXT [--source LABEL] [--confidence 0.8]
   pontos memory recall QUERY
+  pontos model set-limits --provider NAME --model ID --input TOKENS [--output TOKENS] [--combined TOKENS]
+  pontos model show --provider NAME --model ID
 
 Environment:
-  PONTOS_HOME  Data directory (default: ~/.pontos)
+  PONTOS_HOME             Data directory (default: ~/.pontos)
+  PONTOS_BASE_URL         OpenAI-compatible API base URL
+  PONTOS_API_PATH         API path (default: /chat/completions)
+  PONTOS_MODEL            Default model ID
+  PONTOS_API_KEY          Provider API key
+  PONTOS_EXTRA_HEADERS    JSON object containing custom HTTP headers
+  PONTOS_TOKEN_FIELD      max_tokens or max_completion_tokens
+  PONTOS_CONTEXT_LIMIT    Conservative input limit (default: 32768)
+  PONTOS_WORKING_BUDGET   Initial working context budget (default: 32768)
 `)
 }
 
@@ -106,6 +117,7 @@ func askCommand(ctx context.Context, args []string) {
 	if task == "" { fatal("ask requires a question") }
 	if strings.TrimSpace(*modelID) == "" { fatal("set PONTOS_MODEL or pass --model MODEL") }
 	if *contextLimit < 2048 { fatal("context limit must be at least 2048 tokens") }
+	if *maxOutput < 1 { fatal("max-output must be positive") }
 	headers,err:=extraHeaders();if err!=nil{fatal("parse PONTOS_EXTRA_HEADERS: %v",err)}
 	provider, err := openai.New(openai.Config{BaseURL:*baseURL,APIPath:envOr("PONTOS_API_PATH","/chat/completions"),APIKey:os.Getenv("PONTOS_API_KEY"),Organization:os.Getenv("PONTOS_ORGANIZATION"),TokenField:envOr("PONTOS_TOKEN_FIELD","max_tokens"),Timeout:time.Duration(envInt("PONTOS_TIMEOUT_SECONDS",90))*time.Second,ExtraHeaders:headers})
 	if err != nil { fatal("configure provider: %v", err) }
