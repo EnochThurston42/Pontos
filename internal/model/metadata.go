@@ -68,14 +68,13 @@ func (c *Catalog) set(target map[string]MetadataRecord,provider,modelID string,r
 	return nil
 }
 
-// Resolve prefers actual deployment metadata, then the maintained catalog,
-// then a user-confirmed override. Unknown models receive an explicitly marked
+// Resolve prefers actual deployment metadata, then an explicit user override, then the maintained catalog. Unknown models receive an explicitly marked
 // conservative estimate; model names are never used to guess context length.
 func (c *Catalog) Resolve(provider, modelID string, fallbackInput, fallbackOutput int) (MetadataRecord,error) {
 	if strings.TrimSpace(provider)==""||strings.TrimSpace(modelID)==""{return MetadataRecord{},errors.New("provider and model ID are required")}
 	key:=metadataKey(provider,modelID)
 	c.mu.RLock()
-	for _,source:=range []map[string]MetadataRecord{c.deployments,c.entries,c.overrides}{
+	for _,source:=range []map[string]MetadataRecord{c.deployments,c.overrides,c.entries}{
 		if record,ok:=source[key];ok{c.mu.RUnlock();return record,nil}
 	}
 	c.mu.RUnlock()
