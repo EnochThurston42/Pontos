@@ -18,7 +18,12 @@ This roadmap is deliberately outcome-oriented. Each phase should produce a runna
 - [ ] Inspect, correct, supersede, and export commands
 
 ## M2 — Agent loop
-- [ ] Provider interface and OpenAI-compatible adapter
+- [ ] Provider-neutral model contract and OpenAI-compatible adapter
+- [ ] NVIDIA NIM, TokenRouter, LiteRouter presets and custom endpoint setup
+- [ ] Local provider profiles and credential references
+- [ ] Atomic live settings reload and provider client replacement
+- [ ] Retry, timeout, OAuth2, and connection-test controls
+- [ ] Termux settings navigation and soft-keyboard integration
 - [ ] Conversation turn loop with cancellation
 - [ ] Working context budget and attention policy
 - [ ] Tool invocation with explicit permissions
