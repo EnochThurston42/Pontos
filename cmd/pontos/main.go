@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -105,7 +106,8 @@ func askCommand(ctx context.Context, args []string) {
 	if task == "" { fatal("ask requires a question") }
 	if strings.TrimSpace(*modelID) == "" { fatal("set PONTOS_MODEL or pass --model MODEL") }
 	if *contextLimit < 2048 { fatal("context limit must be at least 2048 tokens") }
-	provider, err := openai.New(openai.Config{BaseURL:*baseURL,APIPath:envOr("PONTOS_API_PATH","/chat/completions"),APIKey:os.Getenv("PONTOS_API_KEY"),Organization:os.Getenv("PONTOS_ORGANIZATION"),TokenField:envOr("PONTOS_TOKEN_FIELD","max_tokens"),Timeout:time.Duration(envInt("PONTOS_TIMEOUT_SECONDS",90))*time.Second})
+	headers,err:=extraHeaders();if err!=nil{fatal("parse PONTOS_EXTRA_HEADERS: %v",err)}
+	provider, err := openai.New(openai.Config{BaseURL:*baseURL,APIPath:envOr("PONTOS_API_PATH","/chat/completions"),APIKey:os.Getenv("PONTOS_API_KEY"),Organization:os.Getenv("PONTOS_ORGANIZATION"),TokenField:envOr("PONTOS_TOKEN_FIELD","max_tokens"),Timeout:time.Duration(envInt("PONTOS_TIMEOUT_SECONDS",90))*time.Second,ExtraHeaders:headers})
 	if err != nil { fatal("configure provider: %v", err) }
 	store, err := openStore(ctx)
 	if err != nil { fatal("open memory: %v", err) }
@@ -182,4 +184,13 @@ func modelCommand(args []string) {
 		fmt.Printf("Provider: %s\nModel: %s\nInput limit: %d\nOutput limit: %d\nCombined limit: %d\nWorking budget: %d\nMetadata source: %s\n",p.Provider,p.Model,p.InputLimit,p.OutputLimit,p.CombinedLimit,p.WorkingBudget,p.MetadataSource)
 	default: fatal("unknown model command %q",args[0])
 	}
+}
+
+func extraHeaders()(map[string]string,error){
+	raw:=strings.TrimSpace(os.Getenv("PONTOS_EXTRA_HEADERS"))
+	if raw==""{return nil,nil}
+	var headers map[string]string
+	if err:=json.Unmarshal([]byte(raw),&headers);err!=nil{return nil,err}
+	for key:=range headers{if strings.TrimSpace(key)==""{return nil,fmt.Errorf("header name is empty")}}
+	return headers,nil
 }
