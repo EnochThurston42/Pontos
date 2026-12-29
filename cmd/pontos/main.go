@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
+	"github.com/EnochThurston42/Pontos/internal/agent"
+	"github.com/EnochThurston42/Pontos/internal/contextbudget"
 	"github.com/EnochThurston42/Pontos/internal/memory"
+	"github.com/EnochThurston42/Pontos/internal/provider/openai"
 )
 
 func main() {
@@ -22,6 +26,8 @@ func main() {
 		usage()
 	case "memory":
 		memoryCommand(ctx, os.Args[2:])
+	case "ask":
+		askCommand(ctx, os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		usage()
@@ -78,3 +84,46 @@ func memoryCommand(ctx context.Context, args []string) {
 	}
 }
 func fatal(f string, a ...any) { fmt.Fprintf(os.Stderr, f+"\n", a...); os.Exit(1) }
+
+func askCommand(ctx context.Context, args []string) {
+	fs := flag.NewFlagSet("ask", flag.ExitOnError)
+	modelID := fs.String("model", os.Getenv("PONTOS_MODEL"), "model ID")
+	baseURL := fs.String("base-url", envOr("PONTOS_BASE_URL", "https://api.openai.com/v1"), "OpenAI-compatible API base URL")
+	contextLimit := fs.Int("context-limit", envInt("PONTOS_CONTEXT_LIMIT", 32768), "input context limit or conservative fallback")
+	maxOutput := fs.Int("max-output", envInt("PONTOS_MAX_OUTPUT", 2048), "maximum generated tokens")
+	_ = fs.Parse(args)
+	task := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if task == "" { fatal("ask requires a question") }
+	if strings.TrimSpace(*modelID) == "" { fatal("set PONTOS_MODEL or pass --model MODEL") }
+	if *contextLimit < 2048 { fatal("context limit must be at least 2048 tokens") }
+	provider, err := openai.New(openai.Config{BaseURL:*baseURL, APIKey:os.Getenv("PONTOS_API_KEY")})
+	if err != nil { fatal("configure provider: %v", err) }
+	store, err := openStore(ctx)
+	if err != nil { fatal("open memory: %v", err) }
+	defer store.Close()
+	outputLimit := envInt("PONTOS_OUTPUT_LIMIT", *maxOutput)
+	known := os.Getenv("PONTOS_CONTEXT_LIMIT") != "" || *contextLimit != 32768
+	worker, err := agent.New(provider, store, agent.Config{
+		Model:*modelID,
+		Limits:contextbudget.Limits{InputTokens:*contextLimit, OutputTokens:outputLimit, Known:known},
+		Budget:contextbudget.Policy{InitialTokens:envInt("PONTOS_WORKING_BUDGET",32768), MaximumTokens:envInt("PONTOS_MAX_WORKING_BUDGET",256000), OutputReserve:*maxOutput, ProtocolOverhead:1024, SafetyMargin:1024},
+		MaxOutputTokens:*maxOutput,
+	})
+	if err != nil { fatal("initialize agent: %v", err) }
+	result, err := worker.Run(ctx, task)
+	if err != nil { fatal("%v", err) }
+	fmt.Println(result.Response.Text)
+}
+
+func envOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" { return value }
+	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" { return fallback }
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 { return fallback }
+	return parsed
+}
