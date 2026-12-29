@@ -1,18 +1,19 @@
 package capability
 
-import("context";"errors";"fmt";"strings";"sync";"time")
+import("context";"encoding/json";"errors";"fmt";"strings";"sync";"time")
 type Handler func(context.Context,[]byte)([]byte,error)
-type Spec struct{Name,Description,Version string;Timeout time.Duration;Enabled bool;Permissions []string;Run Handler}
+type Spec struct{Name,Description,Version string;Timeout time.Duration;Enabled bool;Permissions []string;InputSchema json.RawMessage;Run Handler}
 type Registry struct{mu sync.RWMutex;items map[string]Spec}
 func New()*Registry{return &Registry{items:map[string]Spec{}}}
 func(r *Registry)Register(s Spec)error{
 	s.Name=strings.TrimSpace(s.Name);if s.Name==""||s.Run==nil{return errors.New("capability requires name and handler")}
 	if s.Timeout<=0{s.Timeout=5*time.Second};if s.Timeout>time.Minute{return errors.New("capability timeout exceeds one minute")}
+	if len(s.InputSchema)==0{s.InputSchema=json.RawMessage(`{"type":"object"}`)};if !json.Valid(s.InputSchema){return errors.New("capability input schema must be valid JSON")};s.InputSchema=append(json.RawMessage(nil),s.InputSchema...)
 	r.mu.Lock();defer r.mu.Unlock();if _,ok:=r.items[s.Name];ok{return fmt.Errorf("capability %q already registered",s.Name)}
 	s.Permissions=append([]string(nil),s.Permissions...);r.items[s.Name]=s;return nil
 }
 func(r *Registry)SetEnabled(name string,enabled bool)error{r.mu.Lock();defer r.mu.Unlock();s,ok:=r.items[name];if !ok{return fmt.Errorf("unknown capability %q",name)};s.Enabled=enabled;r.items[name]=s;return nil}
-func(r *Registry)List()[]Spec{r.mu.RLock();defer r.mu.RUnlock();out:=make([]Spec,0,len(r.items));for _,s:=range r.items{s.Run=nil;s.Permissions=append([]string(nil),s.Permissions...);out=append(out,s)};return out}
+func(r *Registry)List()[]Spec{r.mu.RLock();defer r.mu.RUnlock();out:=make([]Spec,0,len(r.items));for _,s:=range r.items{s.Run=nil;s.Permissions=append([]string(nil),s.Permissions...);s.InputSchema=append(json.RawMessage(nil),s.InputSchema...);out=append(out,s)};return out}
 func(r *Registry)Execute(ctx context.Context,name string,input []byte)([]byte,error){
 	r.mu.RLock();s,ok:=r.items[name];r.mu.RUnlock();if !ok{return nil,fmt.Errorf("unknown capability %q",name)};if !s.Enabled{return nil,fmt.Errorf("capability %q is disabled",name)}
 	ctx,cancel:=context.WithTimeout(ctx,s.Timeout);defer cancel();out:=make(chan result,1)
