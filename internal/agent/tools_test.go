@@ -7,7 +7,6 @@ import (
 
 	"github.com/EnochThurston42/Pontos/internal/capability"
 	"github.com/EnochThurston42/Pontos/internal/contextbudget"
-	"github.com/EnochThurston42/Pontos/internal/memory"
 	"github.com/EnochThurston42/Pontos/internal/model"
 )
 
