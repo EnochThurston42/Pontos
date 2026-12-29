@@ -145,7 +145,7 @@ func askCommand(ctx context.Context, args []string) {
 	}
 	workingBudget:=envInt("PONTOS_WORKING_BUDGET",32768)
 	if profileFound && profile.WorkingBudget>0 && os.Getenv("PONTOS_WORKING_BUDGET")=="" { workingBudget=profile.WorkingBudget }
-	known:=profileFound||os.Getenv("PONTOS_CONTEXT_LIMIT")!=""||contextFlagSet
+	known:=(profileFound && profile.MetadataSource!="estimated")||os.Getenv("PONTOS_CONTEXT_LIMIT")!=""||contextFlagSet
 	worker, err := agent.New(provider, store, agent.Config{
 		Model:*modelID,
 		Limits:contextbudget.Limits{InputTokens:inputLimit,OutputTokens:outputLimit,CombinedTokens:combinedLimit,Known:known},
