@@ -1,6 +1,6 @@
 package memory
 
-import("context";"path/filepath";"testing";"time")
+import("context";"math";"path/filepath";"testing";"time")
 func TestRetainRecallAndEpistemicType(t *testing.T){
 	ctx:=context.Background();s,err:=Open(ctx,filepath.Join(t.TempDir(),"memory.db"));if err!=nil{t.Fatal(err)};defer s.Close()
 	id,err:=s.Retain(ctx,Memory{Kind:KindInference,Content:"This is a tentative hypothesis",Source:"reflection",Confidence:.4});if err!=nil{t.Fatal(err)}
@@ -31,4 +31,20 @@ func TestRecallRanksRelevanceBeforeRecency(t *testing.T) {
 func TestRecallRejectsStopwordOnlyQuery(t *testing.T) {
 	s,err:=Open(context.Background(),filepath.Join(t.TempDir(),"memory.db"));if err!=nil{t.Fatal(err)};defer s.Close()
 	if _,err:=s.Recall(context.Background(),"what and why",5);err==nil{t.Fatal("expected query validation error")}
+}
+
+func TestRetainRejectsNonFiniteConfidenceAndInvalidValidityRange(t *testing.T) {
+	s, err := Open(context.Background(), filepath.Join(t.TempDir(), "memory.db"))
+	if err != nil { t.Fatal(err) }
+	defer s.Close()
+	for _, confidence := range []float64{math.Inf(1), math.NaN()} {
+		if _, err := s.Retain(context.Background(), Memory{Content: "bad confidence", Confidence: confidence}); err == nil {
+			t.Fatalf("expected rejection for confidence %v", confidence)
+		}
+	}
+	from := time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)
+	until := from.Add(-time.Hour)
+	if _, err := s.Retain(context.Background(), Memory{Content: "invalid interval", ValidFrom: &from, ValidUntil: &until}); err == nil {
+		t.Fatal("expected invalid validity interval to be rejected")
+	}
 }
