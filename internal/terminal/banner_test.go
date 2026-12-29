@@ -37,3 +37,42 @@ func TestNoColorOverridesForcedColor(t *testing.T) {
 		t.Fatal("NO_COLOR should disable color")
 	}
 }
+
+func TestBannerUsesAvailableTerminalWidth(t *testing.T) {
+	t.Setenv("COLUMNS", "80")
+	t.Setenv("PONTOS_COLOR", "never")
+	t.Setenv("NO_COLOR", "1")
+	var out bytes.Buffer
+	PrintBanner(&out)
+
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 7 {
+		t.Fatalf("expected 7 banner lines, got %d", len(lines))
+	}
+	for i, line := range lines {
+		if len(line) != 68 {
+			t.Errorf("line %d has width %d, want 68: %q", i+1, len(line), line)
+		}
+	}
+}
+
+func TestBannerUsesCompactLayoutOnNarrowTerminal(t *testing.T) {
+	t.Setenv("COLUMNS", "20")
+	t.Setenv("PONTOS_COLOR", "never")
+	t.Setenv("NO_COLOR", "1")
+	var out bytes.Buffer
+	PrintBanner(&out)
+
+	if got := strings.TrimSpace(out.String()); got != "◇ PONTOS ◇" {
+		t.Fatalf("compact banner = %q, want %q", got, "◇ PONTOS ◇")
+	}
+}
+
+func TestBannerWidthIsCapped(t *testing.T) {
+	if got := bannerWidthFor(120); got != maxBannerWidth {
+		t.Fatalf("banner width = %d, want %d", got, maxBannerWidth)
+	}
+	if got := bannerWidthFor(60); got != 58 {
+		t.Fatalf("banner width = %d, want 58", got)
+	}
+}
