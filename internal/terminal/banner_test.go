@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestPrintBannerPlainByDefaultForNonTerminal(t *testing.T) {
@@ -50,8 +51,8 @@ func TestBannerUsesAvailableTerminalWidth(t *testing.T) {
 		t.Fatalf("expected 7 banner lines, got %d", len(lines))
 	}
 	for i, line := range lines {
-		if len(line) != 68 {
-			t.Errorf("line %d has width %d, want 68: %q", i+1, len(line), line)
+		if width := utf8.RuneCountInString(line); width != 68 {
+			t.Errorf("line %d has width %d, want 68: %q", i+1, width, line)
 		}
 	}
 }
