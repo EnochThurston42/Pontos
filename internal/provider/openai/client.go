@@ -49,6 +49,23 @@ type requestMessage struct {
 	Content string `json:"content"`
 	Name string `json:"name,omitempty"`
 	ToolCallID string `json:"tool_call_id,omitempty"`
+	ToolCalls []wireToolCall `json:"tool_calls,omitempty"`
+}
+
+type wireFunction struct {
+	Name string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Parameters json.RawMessage `json:"parameters,omitempty"`
+	Arguments string `json:"arguments,omitempty"`
+}
+type wireToolCall struct {
+	ID string `json:"id"`
+	Type string `json:"type,omitempty"`
+	Function wireFunction `json:"function"`
+}
+type wireTool struct {
+	Type string `json:"type"`
+	Function wireFunction `json:"function"`
 }
 
 type wireRequest struct {
@@ -56,12 +73,14 @@ type wireRequest struct {
 	Messages []requestMessage `json:"messages"`
 	Temperature *float64 `json:"temperature,omitempty"`
 	Stop []string `json:"stop,omitempty"`
+	Tools []wireTool `json:"tools,omitempty"`
+	ToolChoice string `json:"tool_choice,omitempty"`
 }
 
 type wireResponse struct {
 	Model string `json:"model"`
 	Choices []struct {
-		Message struct { Content string `json:"content"` } `json:"message"`
+		Message struct { Content string `json:"content"`; ToolCalls []wireToolCall `json:"tool_calls"` } `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
@@ -76,7 +95,13 @@ type wireError struct { Error struct { Message string `json:"message"`; Type str
 func (c *Client) Generate(ctx context.Context, g model.Generation) (model.Result, error) {
 	if err := model.ValidateGeneration(g); err != nil { return model.Result{}, err }
 	payload := wireRequest{Model:g.Model, Temperature:g.Temperature, Stop:g.Stop}
-	for _, m := range g.Messages { payload.Messages = append(payload.Messages, requestMessage{Role:string(m.Role), Content:m.Content, Name:m.Name, ToolCallID:m.ToolCallID}) }
+	for _, m := range g.Messages {
+		wm:=requestMessage{Role:string(m.Role),Content:m.Content,Name:m.Name,ToolCallID:m.ToolCallID}
+		for _,tc:=range m.ToolCalls { wm.ToolCalls=append(wm.ToolCalls,wireToolCall{ID:tc.ID,Type:"function",Function:wireFunction{Name:tc.Name,Arguments:string(tc.Arguments)}}) }
+		payload.Messages=append(payload.Messages,wm)
+	}
+	for _,tool:=range g.Tools { payload.Tools=append(payload.Tools,wireTool{Type:"function",Function:wireFunction{Name:tool.Name,Description:tool.Description,Parameters:tool.Parameters}}) }
+	if len(payload.Tools)>0 { payload.ToolChoice="auto" }
 	body, err := json.Marshal(payload)
 	if err != nil { return model.Result{}, fmt.Errorf("encode request: %w", err) }
 	var requestBody map[string]json.RawMessage
@@ -111,10 +136,14 @@ func (c *Client) Generate(ctx context.Context, g model.Generation) (model.Result
 	var decoded wireResponse
 	if err := json.Unmarshal(data, &decoded); err != nil { return model.Result{}, fmt.Errorf("decode provider response: %w", err) }
 	if len(decoded.Choices) == 0 { return model.Result{}, errors.New("provider response contains no choices") }
-	return model.Result{
+	result:=model.Result{
 		Text:decoded.Choices[0].Message.Content,
 		FinishReason:decoded.Choices[0].FinishReason,
 		Model:decoded.Model,
-		Usage:model.Usage{InputTokens:decoded.Usage.PromptTokens, OutputTokens:decoded.Usage.CompletionTokens, TotalTokens:decoded.Usage.TotalTokens},
-	}, nil
+		Usage:model.Usage{InputTokens:decoded.Usage.PromptTokens,OutputTokens:decoded.Usage.CompletionTokens,TotalTokens:decoded.Usage.TotalTokens},
+	}
+	for _,tc:=range decoded.Choices[0].Message.ToolCalls {
+		result.ToolCalls=append(result.ToolCalls,model.ToolCall{ID:tc.ID,Name:tc.Function.Name,Arguments:json.RawMessage(tc.Function.Arguments)})
+	}
+	return result,nil
 }
