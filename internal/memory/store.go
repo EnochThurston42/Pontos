@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
+	"unicode"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -81,18 +83,80 @@ func(s *Store)Retain(ctx context.Context,m Memory)(int64,error){
 }
 // Recall is intentionally lexical and transparent; ranking can be expanded without hiding signals.
 func(s *Store)Recall(ctx context.Context,q string,limit int)([]Memory,error){
-	q=strings.TrimSpace(q);if q==""{return nil,errors.New("query is empty")};if limit<1||limit>100{limit=10}
-	terms:=strings.Fields(q);clauses:=make([]string,0,len(terms));args:=make([]any,0,len(terms)+1)
-	for _,t:=range terms{clauses=append(clauses,"LOWER(content) LIKE ?");args=append(args,"%"+strings.ToLower(t)+"%")}
-	args=append(args,limit)
+	q=strings.TrimSpace(q)
+	if q==""{return nil,errors.New("query is empty")}
+	if limit<1||limit>100{limit=10}
+	terms:=searchTerms(q)
+	if len(terms)==0{return nil,errors.New("query contains no searchable terms")}
+	clauses:=make([]string,0,len(terms))
+	args:=make([]any,0,len(terms)+1)
+	for _,term:=range terms{clauses=append(clauses,"LOWER(content) LIKE ?");args=append(args,"%"+term+"%")}
+	candidateLimit:=limit*20
+	if candidateLimit>500{candidateLimit=500}
+	args=append(args,candidateLimit)
 	rows,err:=s.db.QueryContext(ctx,`SELECT id,kind,content,source,confidence,recorded_at,valid_from,valid_until FROM memories WHERE `+strings.Join(clauses," OR ")+` ORDER BY recorded_at DESC LIMIT ?`,args...)
-	if err!=nil{return nil,fmt.Errorf("recall: %w",err)};defer rows.Close()
-	var out []Memory
-	for rows.Next(){var m Memory;var k,ts string;var vf,vu sql.NullString
-		if err:=rows.Scan(&m.ID,&k,&m.Content,&m.Source,&m.Confidence,&ts,&vf,&vu);err!=nil{return nil,err}
-		m.Kind=Kind(k);m.RecordedAt,_=time.Parse(time.RFC3339Nano,ts)
-		if vf.Valid{t,e:=time.Parse(time.RFC3339Nano,vf.String);if e==nil{m.ValidFrom=&t}}
-		if vu.Valid{t,e:=time.Parse(time.RFC3339Nano,vu.String);if e==nil{m.ValidUntil=&t}}
-		out=append(out,m)
-	};return out,rows.Err()
+	if err!=nil{return nil,fmt.Errorf("recall: %w",err)}
+	defer rows.Close()
+	type candidate struct{memory Memory;score float64}
+	var ranked []candidate
+	now:=time.Now().UTC()
+	for rows.Next(){
+		var m Memory
+		var kind,recorded string
+		var validFrom,validUntil sql.NullString
+		if err:=rows.Scan(&m.ID,&kind,&m.Content,&m.Source,&m.Confidence,&recorded,&validFrom,&validUntil);err!=nil{return nil,err}
+		m.Kind=Kind(kind)
+		m.RecordedAt,_=time.Parse(time.RFC3339Nano,recorded)
+		if validFrom.Valid{if parsed,e:=time.Parse(time.RFC3339Nano,validFrom.String);e==nil{m.ValidFrom=&parsed}}
+		if validUntil.Valid{if parsed,e:=time.Parse(time.RFC3339Nano,validUntil.String);e==nil{m.ValidUntil=&parsed}}
+		score:=memoryRelevance(q,terms,m,now)
+		if score>0{ranked=append(ranked,candidate{memory:m,score:score})}
+	}
+	if err:=rows.Err();err!=nil{return nil,err}
+	sort.SliceStable(ranked,func(i,j int)bool{
+		if ranked[i].score==ranked[j].score{return ranked[i].memory.RecordedAt.After(ranked[j].memory.RecordedAt)}
+		return ranked[i].score>ranked[j].score
+	})
+	if len(ranked)>limit{ranked=ranked[:limit]}
+	out:=make([]Memory,0,len(ranked))
+	for _,item:=range ranked{out=append(out,item.memory)}
+	return out,nil
+}
+
+func searchTerms(query string)[]string{
+	stop:=map[string]bool{"the":true,"and":true,"for":true,"with":true,"that":true,"this":true,"from":true,"into":true,"about":true,"what":true,"when":true,"where":true,"how":true,"why":true,"are":true,"was":true,"were":true,"you":true,"your":true}
+	seen:=map[string]bool{}
+	var terms []string
+	for _,raw:=range strings.Fields(strings.ToLower(query)){
+		term:=strings.TrimFunc(raw,func(r rune)bool{return !unicode.IsLetter(r)&&!unicode.IsNumber(r)})
+		if len([]rune(term))<2||stop[term]||seen[term]{continue}
+		seen[term]=true
+		terms=append(terms,term)
+	}
+	return terms
+}
+
+func memoryRelevance(query string,terms []string,m Memory,now time.Time)float64{
+	content:=strings.ToLower(m.Content)
+	wordSet:=map[string]bool{}
+	for _,word:=range strings.Fields(content){
+		word=strings.TrimFunc(word,func(r rune)bool{return !unicode.IsLetter(r)&&!unicode.IsNumber(r)})
+		wordSet[word]=true
+	}
+	matches:=0
+	for _,term:=range terms{
+		if wordSet[term]{matches++;continue}
+		if strings.Contains(content,term){matches++}
+	}
+	if matches==0{return 0}
+	score:=float64(matches)*10 + m.Confidence*2
+	if strings.Contains(content,strings.ToLower(strings.TrimSpace(query))){score+=3}
+	if !m.RecordedAt.IsZero(){
+		ageDays:=now.Sub(m.RecordedAt).Hours()/24
+		if ageDays<0{ageDays=0}
+		score+=0.5/(1+ageDays/60)
+	}
+	if m.ValidFrom!=nil&&now.Before(*m.ValidFrom){score-=1}
+	if m.ValidUntil!=nil&&now.After(*m.ValidUntil){score-=0.5}
+	return score
 }
