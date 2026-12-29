@@ -20,17 +20,21 @@ import (
 	"github.com/EnochThurston42/Pontos/internal/memory"
 	"github.com/EnochThurston42/Pontos/internal/model"
 	"github.com/EnochThurston42/Pontos/internal/provider/openai"
+	"github.com/EnochThurston42/Pontos/internal/terminal"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		usage()
-		os.Exit(2)
+		terminal.PrintBanner(os.Stdout)
+		fmt.Println("A local-first cognitive agent.")
+		fmt.Println("Run \"pontos --help\" to see what I can do.")
+		return
 	}
 	ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM)
 	defer cancel()
 	switch os.Args[1] {
 	case "help", "--help", "-h":
+		terminal.PrintBanner(os.Stdout)
 		usage()
 	case "memory":
 		memoryCommand(ctx, os.Args[2:])
