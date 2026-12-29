@@ -44,7 +44,7 @@ For each model profile, maintain a capability record with:
 - context-window metadata source, observation time, and confidence;
 - feature support and provider-specific deployment limits.
 
-Use sources in descending order of trust: explicit deployment metadata/API response, maintained provider/model catalog, then a user-confirmed override. If capacity is unknown, use a conservative configurable estimate and label it as estimated. Never silently assume a large context window from a model name. Model aliases and provider-specific deployments can have different limits.
+Use sources in this order: explicit deployment metadata/API response, user-confirmed per-model override, then maintained provider/model catalog. If capacity remains unknown, use a conservative configurable estimate and label it as estimated. If capacity is unknown, use a conservative configurable estimate and label it as estimated. Never silently assume a large context window from a model name. Model aliases and provider-specific deployments can have different limits.
 
 ### Context window versus working budget
 
