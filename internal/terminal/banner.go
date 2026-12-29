@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"unsafe"\n\t"unicode/utf8"
+	"unsafe"
+	"unicode/utf8"
 )
 
 const (
@@ -24,9 +25,19 @@ const (
 // PrintBanner writes Pontos's responsive terminal identity. Its framed layout
 // follows the terminal width, keeping the wordmark and tagline aligned.
 func PrintBanner(w io.Writer) {
-	width := bannerWidthFor(terminalWidth(w))
+	columns := terminalWidth(w)
 	colored := colorEnabled(w)
+	if columns < 24 {
+		line := "◇ PONTOS ◇"
+		if colored {
+			_, _ = fmt.Fprintln(w, oceanBlue+line+reset)
+		} else {
+			_, _ = fmt.Fprintln(w, line)
+		}
+		return
+	}
 
+	width := bannerWidthFor(columns)
 	top := "╭" + strings.Repeat("─", width-2) + "╮"
 	bottom := "╰" + strings.Repeat("─", width-2) + "╯"
 	inner := width - 4
@@ -49,7 +60,6 @@ func PrintBanner(w io.Writer) {
 			_, _ = fmt.Fprintln(w, line)
 		}
 	}
-
 	if colored {
 		_, _ = fmt.Fprintln(w, oceanBlue+top+reset)
 	} else {
@@ -96,11 +106,12 @@ func terminalWidth(w io.Writer) int {
 }
 
 func centerLine(s string, width int) string {
-	if len(s) >= width {
+	textWidth := utf8.RuneCountInString(s)
+	if textWidth >= width {
 		return s
 	}
-	left := (width - len(s)) / 2
-	right := width - len(s) - left
+	left := (width - textWidth) / 2
+	right := width - textWidth - left
 	return strings.Repeat(" ", left) + s + strings.Repeat(" ", right)
 }
 
