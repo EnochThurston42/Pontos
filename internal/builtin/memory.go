@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/EnochThurston42/Pontos/internal/capability"
 	"github.com/EnochThurston42/Pontos/internal/memory"
@@ -21,7 +22,7 @@ func RegisterMemoryTools(registry *capability.Registry, store memoryReader) erro
 		Name:"memory_recall",
 		Description:"Search Pontos' local memories for evidence relevant to a query.",
 		Version:"1",
-		Timeout:5e9,
+		Timeout:5*time.Second,
 		Enabled:true,
 		Permissions:[]string{"memory:read"},
 		InputSchema:schema,
