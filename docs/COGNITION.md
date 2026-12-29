@@ -24,6 +24,20 @@ Pontos borrows useful functional ideas from cognitive science without claiming t
 8. Store the episode and update confidence only when evidence warrants it.
 9. Periodically consolidate repeated experience into reviewed procedures.
 
+
+## Model-aware attention and context budgets
+
+Attention operates under a model-specific working context budget, not the model's advertised maximum window. The runtime discovers the selected deployment's actual context and output limits, tokenizer behavior, and provider constraints. It then chooses a smaller initial working budget when appropriate and expands it only when the task requires more evidence.
+
+Context assembly is a cognitive operation, not transcript copying:
+- maintain durable knowledge outside the prompt;
+- retrieve only memories relevant to the active goal and its dependencies;
+- preserve provenance, uncertainty, and contradictions during compression;
+- reserve capacity for instructions, tool schemas, tool results, and the model's response;
+- learn from actual token usage and task outcomes.
+
+A model with a very large context window may begin with a modest working budget, such as 32K tokens. A model with a smaller true limit must remain within that hard limit. Working budget and maximum context capacity are distinct values.
+
 ## Guardrails on cognition
 
 - The model proposes interpretations; the memory engine stores their provenance and status.
