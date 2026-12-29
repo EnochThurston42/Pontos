@@ -6,10 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"syscall"
 
 	"github.com/EnochThurston42/Pontos/internal/agent"
 	"github.com/EnochThurston42/Pontos/internal/builtin"
@@ -25,7 +27,8 @@ func main() {
 		usage()
 		os.Exit(2)
 	}
-	ctx := context.Background()
+	ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM)
+	defer cancel()
 	switch os.Args[1] {
 	case "help", "--help", "-h":
 		usage()
