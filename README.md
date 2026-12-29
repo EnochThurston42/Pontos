@@ -1,0 +1,46 @@
+# Pontos
+
+**A local-first, brain-inspired AI agent for Termux and Android, written in Go.**
+
+Pontos is an experiment in building an agent that improves its internal models and procedures through experience instead of growing by accumulating integrations. Its center is a durable, inspectable memory and learning system. Tools are capabilities at the edge—not the architecture.
+
+> **Status:** early prototype. The current milestone establishes the local memory substrate, capability discipline, and evidence-gated improvement proposals. It is not yet a complete autonomous agent.
+
+## Principles
+
+- Local-first and useful offline; no hosted memory service required.
+- Evidence and inference remain distinct. Every retained claim has provenance and epistemic type.
+- Memories are temporal and revisable; corrections supersede rather than erase history.
+- Episodic, semantic, procedural, working, and prospective memory cooperate.
+- Retrieval is associative: entities and typed relationships connect otherwise distant experiences.
+- Consolidation extracts patterns, contradictions, and useful procedures from episodes.
+- Learning is evaluated, versioned, inspectable, and reversible—not silent self-modification.
+- Capabilities are small, explicit, permissioned, and added only when existing ones cannot solve the task.
+- Android is a first-class deployment target: bounded work, cancellation, no always-on daemon assumption, no CGO requirement in the core.
+
+## Build
+
+Requires Go 1.23+.
+
+```sh
+go mod tidy
+go test ./...
+go build -o pontos ./cmd/pontos
+```
+
+In Termux, install Go and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
+
+## Current direction
+
+1. Durable memory with provenance, temporal validity, entities, and relationships.
+2. Retrieval that combines lexical relevance, recency, confidence, and graph context.
+3. A model-independent agent loop and provider adapters.
+4. Evidence-grounded extraction and consolidation.
+5. Skill learning from repeated outcomes, with evaluation and rollback.
+6. A minimal explicit capability runtime with per-capability permissions.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MEMORY.md](docs/MEMORY.md), [docs/COGNITION.md](docs/COGNITION.md), and [docs/SELF_IMPROVEMENT.md](docs/SELF_IMPROVEMENT.md).
+
+## Name
+
+Pontos (Πόντος) is the primordial personification of the sea in Greek mythology: an apt name for an agent navigating a vast, connected body of knowledge.
