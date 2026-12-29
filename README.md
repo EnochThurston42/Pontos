@@ -18,23 +18,27 @@ Pontos is an experiment in building an agent that improves its internal models a
 - Capabilities are small, explicit, permissioned, and added only when existing ones cannot solve the task.
 - Android is a first-class deployment target: bounded work, cancellation, no always-on daemon assumption, no CGO requirement in the core.
 
-## Build
+## Setup
 
-Requires Go 1.23+.
+**Termux (one setup command after cloning):**
+
+```sh
+bash setup.sh
+```
+
+The setup script resolves dependencies (including generating any missing Go checksums), runs the test suite, builds Pontos, and installs the `pontos` command into Termux's executable directory. If Go is missing, it offers to install it through `pkg`.
+
+On desktop Linux/macOS, install Go 1.23 or newer, clone the repository, and run `bash setup.sh`. The executable is installed to `$HOME/.local/bin`.
+
+To build manually instead:
 
 ```sh
 go mod tidy
 go test ./...
 go build -o pontos ./cmd/pontos
-
-# Configure a provider and ask Pontos a question
-export PONTOS_BASE_URL="https://api.openai.com/v1"
-read -rsp "API key: " PONTOS_API_KEY; echo; export PONTOS_API_KEY
-export PONTOS_MODEL="your-model-id"
-./pontos ask "What do you remember about this task?"
 ```
 
-In Termux, run `pkg update && pkg install golang git`, clone the repository, and run the same commands. Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
+Data defaults to `$HOME/.pontos/pontos.db`; set `PONTOS_HOME` to change the data directory.
 
 ## First inference path
 
