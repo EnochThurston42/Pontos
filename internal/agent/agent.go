@@ -55,7 +55,7 @@ func New(provider model.Provider, memories Memory, config Config) (*Agent, error
 	if config.MaxOutputTokens <= 0 { config.MaxOutputTokens = 2048 }
 	if config.MaxSteps<=0 { config.MaxSteps=8 }
 	if config.Limits.OutputTokens > 0 && config.MaxOutputTokens > config.Limits.OutputTokens { config.MaxOutputTokens = config.Limits.OutputTokens }
-	if config.Budget.OutputReserve == 0 { config.Budget.OutputReserve = config.MaxOutputTokens }
+	if config.Budget.OutputReserve < config.MaxOutputTokens { config.Budget.OutputReserve = config.MaxOutputTokens }
 	return &Agent{provider:provider,memories:memories,config:config,capabilities:config.Capabilities},nil
 }
 
@@ -78,7 +78,6 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 	used:=essentialTokens
 	var userContent strings.Builder
 	for _, item := range candidates {
-		if relevance(task,item)==0 { continue }
 		block:=fmt.Sprintf("\n- [%s | source=%s | confidence=%.2f] %s",item.Kind,item.Source,item.Confidence,item.Content)
 		cost:=contextbudget.EstimateTokens(block)
 		if used+cost>plan.UsableInput { continue }
@@ -99,7 +98,7 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 	}
 	var totalUsage model.Usage
 	for step:=0;step<a.config.MaxSteps;step++ {
-		if countMessages(messages)>plan.UsableInput { return RunResult{},errors.New("assembled agent context exceeds its usable budget") }
+		if countMessages(messages)+countTools(tools)>plan.UsableInput { return RunResult{},errors.New("assembled agent context and tool schemas exceed its usable budget") }
 		result,err:=a.provider.Generate(ctx,model.Generation{
 			Model:a.config.Model,Messages:messages,MaxOutputTokens:a.config.MaxOutputTokens,
 			Temperature:a.config.Temperature,Tools:tools,
@@ -132,7 +131,7 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 			}
 			output,toolErr:=a.capabilities.Execute(ctx,call.Name,call.Arguments)
 			if toolErr!=nil { output,_=json.Marshal(map[string]string{"error":toolErr.Error()}) }
-			remaining:=plan.UsableInput-countMessages(messages)
+			remaining:=plan.UsableInput-countMessages(messages)-countTools(tools)
 			if remaining<0||contextbudget.EstimateTokens(string(output))>remaining {
 				output=[]byte(`{"error":"tool result exceeds remaining context budget; narrow the request"}`)
 			}
@@ -140,6 +139,14 @@ func (a *Agent) Run(ctx context.Context, task string) (RunResult,error) {
 		}
 	}
 	return RunResult{},fmt.Errorf("agent reached its %d-step limit before producing a final response",a.config.MaxSteps)
+}
+
+
+func countTools(tools []model.ToolDefinition) int {
+	if len(tools) == 0 { return 0 }
+	encoded, err := json.Marshal(tools)
+	if err != nil { return 0 }
+	return contextbudget.EstimateTokens(string(encoded))
 }
 
 func countMessages(messages []model.Message) int {
