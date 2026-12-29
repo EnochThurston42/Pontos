@@ -66,3 +66,34 @@ func TestGraphRejectsMissingEvidence(t *testing.T) {
 		t.Fatal("expected missing source evidence error")
 	}
 }
+
+
+func TestRelatedIncludesRelationEvidenceAndRespectsDirection(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(ctx, filepath.Join(t.TempDir(), "graph.db"))
+	if err != nil { t.Fatal(err) }
+	defer store.Close()
+
+	evidenceID, err := store.Retain(ctx, Memory{Kind: KindWorldFact, Content: "Aster founded Beacon", Source: "document", Confidence: .9})
+	if err != nil { t.Fatal(err) }
+	targetID, err := store.Retain(ctx, Memory{Kind: KindWorldFact, Content: "Beacon builds batteries", Source: "note", Confidence: .8})
+	if err != nil { t.Fatal(err) }
+	if _, err := store.AttachEntity(ctx, targetID, "Beacon", "organization"); err != nil { t.Fatal(err) }
+	if err := store.AddRelation(ctx, "Aster", "founded", "Beacon", evidenceID, .95); err != nil { t.Fatal(err) }
+
+	fromSubject, err := store.Related(ctx, "Aster", 1, 10)
+	if err != nil { t.Fatal(err) }
+	seen := map[int64]bool{}
+	for _, item := range fromSubject { seen[item.ID] = true }
+	if !seen[evidenceID] || !seen[targetID] {
+		t.Fatalf("expected relation evidence and target entity memory, got %#v", fromSubject)
+	}
+
+	fromObject, err := store.Related(ctx, "Beacon", 1, 10)
+	if err != nil { t.Fatal(err) }
+	for _, item := range fromObject {
+		if item.ID == evidenceID {
+			t.Fatal("directed relation must not be traversed backwards")
+		}
+	}
+}
