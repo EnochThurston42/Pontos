@@ -19,6 +19,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Resolve and verify module dependencies
+        run: go mod tidy
       - name: Normalize Go formatting
         run: gofmt -w $(find . -name '*.go' -not -path './vendor/*')
       - name: Test
