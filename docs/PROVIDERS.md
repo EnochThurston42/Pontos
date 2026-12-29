@@ -29,7 +29,7 @@ The settings interface is the primary configuration path. First-run setup should
 5. Test connection and display a useful, sanitized error.
 6. Choose the default model and save.
 Users can add multiple profiles, test them independently, set a default, and switch models without editing files. Advanced settings remain available but are not required for a basic setup.
-Configuration is persisted locally in SQLite with schema migrations. A human-readable export/import format may be added for backup, but the live database remains the source of truth. Environment variables may override secrets or settings for automation; they should not be the only configuration path.
+The planned full provider-profile manager will persist non-secret configuration locally with schema migrations, while secrets remain in a protected secret store. **Current prototype behavior:** provider connection settings are supplied through environment variables; per-model input/output limits and adaptive working budgets are stored atomically in `$PONTOS_HOME/models.json` with restrictive file permissions. API keys are read from the environment and are not written to that file. The interactive settings manager is not implemented yet.
 
 
 ## Model-aware context management
