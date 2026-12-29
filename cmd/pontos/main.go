@@ -12,6 +12,7 @@ import (
 	"github.com/EnochThurston42/Pontos/internal/agent"
 	"github.com/EnochThurston42/Pontos/internal/contextbudget"
 	"github.com/EnochThurston42/Pontos/internal/memory"
+	"github.com/EnochThurston42/Pontos/internal/model"
 	"github.com/EnochThurston42/Pontos/internal/provider/openai"
 )
 
@@ -28,6 +29,8 @@ func main() {
 		memoryCommand(ctx, os.Args[2:])
 	case "ask":
 		askCommand(ctx, os.Args[2:])
+	case "model":
+		modelCommand(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		usage()
@@ -47,15 +50,16 @@ Environment:
 `)
 }
 
+func dataHome() (string,error) {
+	home:=strings.TrimSpace(os.Getenv("PONTOS_HOME"))
+	if home=="" { u,err:=os.UserHomeDir();if err!=nil{return "",err};home=filepath.Join(u,".pontos") }
+	if err:=os.MkdirAll(home,0700);err!=nil{return "",err}
+	return home,nil
+}
+
 func openStore(ctx context.Context) (*memory.Store, error) {
-	home := os.Getenv("PONTOS_HOME")
-	if home == "" {
-		u, err := os.UserHomeDir()
-		if err != nil { return nil, err }
-		home = filepath.Join(u, ".pontos")
-	}
-	if err := os.MkdirAll(home, 0700); err != nil { return nil, err }
-	return memory.Open(ctx, filepath.Join(home, "pontos.db"))
+	home,err:=dataHome();if err!=nil{return nil,err}
+	return memory.Open(ctx,filepath.Join(home,"pontos.db"))
 }
 
 func memoryCommand(ctx context.Context, args []string) {
@@ -101,18 +105,37 @@ func askCommand(ctx context.Context, args []string) {
 	store, err := openStore(ctx)
 	if err != nil { fatal("open memory: %v", err) }
 	defer store.Close()
-	outputLimit := envInt("PONTOS_OUTPUT_LIMIT", *maxOutput)
-	known := os.Getenv("PONTOS_CONTEXT_LIMIT") != "" || *contextLimit != 32768
+	home,err:=dataHome();if err!=nil{fatal("resolve data directory: %v",err)}
+	profiles:=model.ProfileStore{Path:filepath.Join(home,"models.json")}
+	profile,profileFound,err:=profiles.Get("openai-compatible",*modelID);if err!=nil{fatal("load model profile: %v",err)}
+	inputLimit:=*contextLimit
+	if profileFound { inputLimit=profile.InputLimit }
+	if os.Getenv("PONTOS_CONTEXT_LIMIT")!="" { inputLimit=envInt("PONTOS_CONTEXT_LIMIT",inputLimit) }
+	outputLimit:=envInt("PONTOS_OUTPUT_LIMIT",*maxOutput)
+	combinedLimit:=0
+	if profileFound {
+		if profile.OutputLimit>0 && os.Getenv("PONTOS_OUTPUT_LIMIT")=="" { outputLimit=profile.OutputLimit }
+		combinedLimit=profile.CombinedLimit
+	}
+	workingBudget:=envInt("PONTOS_WORKING_BUDGET",32768)
+	if profileFound && profile.WorkingBudget>0 && os.Getenv("PONTOS_WORKING_BUDGET")=="" { workingBudget=profile.WorkingBudget }
+	known:=profileFound||os.Getenv("PONTOS_CONTEXT_LIMIT")!=""||*contextLimit!=32768
 	worker, err := agent.New(provider, store, agent.Config{
 		Model:*modelID,
-		Limits:contextbudget.Limits{InputTokens:*contextLimit, OutputTokens:outputLimit, Known:known},
-		Budget:contextbudget.Policy{InitialTokens:envInt("PONTOS_WORKING_BUDGET",32768), MaximumTokens:envInt("PONTOS_MAX_WORKING_BUDGET",256000), OutputReserve:*maxOutput, ProtocolOverhead:1024, SafetyMargin:1024},
+		Limits:contextbudget.Limits{InputTokens:inputLimit,OutputTokens:outputLimit,CombinedTokens:combinedLimit,Known:known},
+		Budget:contextbudget.Policy{InitialTokens:workingBudget,MaximumTokens:envInt("PONTOS_MAX_WORKING_BUDGET",256000),OutputReserve:*maxOutput,ProtocolOverhead:1024,SafetyMargin:1024},
 		MaxOutputTokens:*maxOutput,
 	})
 	if err != nil { fatal("initialize agent: %v", err) }
 	result, err := worker.Run(ctx, task)
 	if err != nil { fatal("%v", err) }
 	fmt.Println(result.Response.Text)
+	if result.Response.Usage.InputTokens>0 {
+		next:=contextbudget.Adjust(result.Context.WorkingBudget,2048,envInt("PONTOS_MAX_WORKING_BUDGET",256000),result.Response.Usage.InputTokens,false)
+		source:="estimated"
+		if profileFound { source=profile.MetadataSource }
+		_ = profiles.Put(model.Profile{Provider:"openai-compatible",Model:*modelID,InputLimit:inputLimit,OutputLimit:outputLimit,CombinedLimit:combinedLimit,WorkingBudget:next,MetadataSource:source})
+	}
 }
 
 func envOr(key, fallback string) string {
@@ -126,4 +149,27 @@ func envInt(key string, fallback int) int {
 	parsed, err := strconv.Atoi(value)
 	if err != nil || parsed <= 0 { return fallback }
 	return parsed
+}
+
+func modelCommand(args []string) {
+	if len(args)==0 { fatal("expected set-limits or show") }
+	fs:=flag.NewFlagSet("model "+args[0],flag.ExitOnError)
+	provider:=fs.String("provider","openai-compatible","provider profile name")
+	modelID:=fs.String("model","","model ID")
+	input:=fs.Int("input",0,"maximum input tokens")
+	output:=fs.Int("output",0,"maximum output tokens")
+	combined:=fs.Int("combined",0,"combined input/output token ceiling")
+	_ = fs.Parse(args[1:])
+	home,err:=dataHome();if err!=nil{fatal("resolve data directory: %v",err)}
+	store:=model.ProfileStore{Path:filepath.Join(home,"models.json")}
+	switch args[0] {
+	case "set-limits":
+		if err:=store.Put(model.Profile{Provider:*provider,Model:*modelID,InputLimit:*input,OutputLimit:*output,CombinedLimit:*combined,MetadataSource:string(model.SourceUserOverride)});err!=nil{fatal("save model limits: %v",err)}
+		fmt.Printf("Saved context limits for %s/%s.\n",*provider,*modelID)
+	case "show":
+		p,ok,err:=store.Get(*provider,*modelID);if err!=nil{fatal("read model profile: %v",err)}
+		if !ok { fmt.Println("No model profile saved; Pontos will use its conservative fallback.");return }
+		fmt.Printf("Provider: %s\nModel: %s\nInput limit: %d\nOutput limit: %d\nCombined limit: %d\nWorking budget: %d\nMetadata source: %s\n",p.Provider,p.Model,p.InputLimit,p.OutputLimit,p.CombinedLimit,p.WorkingBudget,p.MetadataSource)
+	default: fatal("unknown model command %q",args[0])
+	}
 }
