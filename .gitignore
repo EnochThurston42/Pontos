@@ -1,0 +1,9 @@
+.pontos/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+*.test
+coverage.out
+dist/
