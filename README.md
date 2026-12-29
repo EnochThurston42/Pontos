@@ -29,7 +29,7 @@ go build -o pontos ./cmd/pontos
 
 # Configure a provider and ask Pontos a question
 export PONTOS_BASE_URL="https://api.openai.com/v1"
-export PONTOS_API_KEY="your-api-key"
+read -rsp "API key: " PONTOS_API_KEY; echo; export PONTOS_API_KEY
 export PONTOS_MODEL="your-model-id"
 ./pontos ask "What do you remember about this task?"
 ```
