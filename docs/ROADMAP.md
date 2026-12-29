@@ -37,6 +37,10 @@ This roadmap is deliberately outcome-oriented. Each phase should produce a runna
 - [ ] Versioned skills with rollback
 
 ## M4 — Termux polish
+- [ ] Measure cold start, idle/active RAM, CPU, database latency, and model-call overhead on Android
+- [ ] Lazy-load optional subsystems and verify unused features add no startup cost
+- [ ] Add per-operation resource budgets and graceful degradation under pressure
+- [ ] Benchmark staged retrieval against deeper retrieval to justify expensive paths
 - [ ] Install/update script
 - [ ] ARM64 build verification
 - [ ] Resource and storage diagnostics
