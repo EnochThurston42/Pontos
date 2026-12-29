@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"unsafe"
+	"unsafe"\n\t"unicode/utf8"
 )
 
 const (
